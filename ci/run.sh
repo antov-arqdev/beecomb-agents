@@ -202,7 +202,7 @@ integrate() {
   [ -z "$(git -C "$ROOT" status --porcelain)" ] || die "hay cambios sin commit"
   git -C "$ROOT" fetch -q origin || die "no se pudo consultar GitHub"
   git -C "$ROOT" merge-base --is-ancestor "origin/$CI_BASE" HEAD || die "tu rama no contiene origin/$CI_BASE: actualízala primero"
-  base_is_locked || die "$CI_BASE no está bloqueada en GitHub con tu aprobación: no se integra sin ella"
+  is_locked "$CI_BASE" || die "$CI_BASE no está bloqueada en GitHub con tu aprobación: no se integra sin ella"
   if grep -qx "$sha" "$STATE/ci-ok" 2>/dev/null; then echo "✓ ${sha:0:7} ya pasó el CI local"; else
     prepare_clone; all_stages
     echo "$sha" >> "$STATE/ci-ok"
@@ -212,8 +212,8 @@ integrate() {
     -f description="Pruebas, secretos, OWASP y SonarQube" >/dev/null) || die "no se pudo informar el CI local"
   pr=$(open_pr "$CI_BASE" "$branch") || die "no se pudo abrir el pull request"
   step "pull request #$pr: análisis de GitHub y tu aprobación"
-  echo "  Cuando terminen los análisis, apruébalo en: $(cd "$ROOT" && gh pr view "$pr" --json url --jq .url)/checks"
-  echo "  (Review deployments → $CI_BASE → Approve). Si cierras esto, repite el comando: no vuelve a pasar el CI local."
+  ask_approval "$pr" "$CI_BASE"
+  echo "  Si cierras esto, repite el comando: no vuelve a pasar el CI local."
   wait_approval "$pr" || die "el pull request #$pr no pasó o no se aprobó"
   (cd "$ROOT" && gh pr merge "$pr" --merge --match-head-commit "$sha") || die "no se pudo integrar"
   git -C "$ROOT" fetch -q origin; sync_branch "$CI_BASE"
@@ -221,12 +221,17 @@ integrate() {
 }
 
 # Sin el bloqueo y sin un revisor, el paso de aprobación saldría en verde solo.
-base_is_locked() {
+is_locked() {
   local checks reviewers
-  checks=$(cd "$ROOT" && gh api "repos/{owner}/{repo}/branches/$CI_BASE/protection" --jq '[.required_status_checks.contexts[], (.enforce_admins.enabled|tostring)]|join(",")' 2>/dev/null) || return 1
+  checks=$(cd "$ROOT" && gh api "repos/{owner}/{repo}/branches/$1/protection" --jq '[.required_status_checks.contexts[], (.enforce_admins.enabled|tostring)]|join(",")' 2>/dev/null) || return 1
   case ",$checks," in *,approval,*true,) ;; *) return 1 ;; esac
-  reviewers=$(cd "$ROOT" && gh api "repos/{owner}/{repo}/environments/$CI_BASE" --jq '[.protection_rules[]?|select(.type=="required_reviewers")|.reviewers[]]|length' 2>/dev/null) || return 1
+  reviewers=$(cd "$ROOT" && gh api "repos/{owner}/{repo}/environments/$1" --jq '[.protection_rules[]?|select(.type=="required_reviewers")|.reviewers[]]|length' 2>/dev/null) || return 1
   [ "$reviewers" -gt 0 ]
+}
+
+ask_approval() {
+  echo "  Cuando terminen los análisis, apruébalo en: $(cd "$ROOT" && gh pr view "$1" --json url --jq .url)/checks"
+  echo "  (Review deployments → $2 → Approve and deploy)"
 }
 
 # La aprobación aparece al final, cuando GitHub termina: hasta entonces los demás pueden estar en verde.
@@ -309,16 +314,15 @@ merge_pr() {
 publish() {
   need gh; gh auth status >/dev/null 2>&1 || die "inicia sesión con: gh auth login"
   git -C "$ROOT" fetch -q origin
-  local pr ok head_sha
+  local pr head_sha
   [ "$(git -C "$ROOT" rev-list --count "origin/$CI_ESTABLE..origin/$CI_BASE")" -gt 0 ] || die "$CI_BASE no tiene nada nuevo para $CI_ESTABLE"
+  is_locked "$CI_ESTABLE" || die "$CI_ESTABLE no está bloqueada en GitHub con tu aprobación: no se publica sin ella"
   pr=$(open_pr "$CI_ESTABLE" "$CI_BASE") || die "no se pudo abrir el pull request"
-  step "CI del pull request #$pr"
+  step "pull request #$pr: análisis de GitHub y tu aprobación"
+  ask_approval "$pr" "$CI_ESTABLE"
   head_sha=$(pr_head_sha "$pr") || die "no se pudo obtener el SHA del head del pull request #$pr"
   wait_pr_checks "$pr"
-  (cd "$ROOT" && gh pr checks "$pr" --watch --fail-fast) || die "el CI del pull request #$pr no pasó"
-  ok=${CI_CONFIRMADO:-}
-  [ -n "$ok" ] || { [ -t 0 ] && read -r -p "¿Integrar #$pr en $CI_ESTABLE? (si/no) " ok; }
-  [ "$ok" = si ] || die "sin confirmación: el pull request #$pr queda abierto"
+  wait_approval "$pr" || die "el pull request #$pr no pasó o no se aprobó"
   merge_pr "$pr" "$head_sha"
   git -C "$ROOT" fetch -q origin
   sync_branch "$CI_ESTABLE"; sync_branch "$CI_BASE"

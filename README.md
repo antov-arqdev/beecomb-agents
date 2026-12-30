@@ -18,7 +18,7 @@ Beecomb Agents es una extensión de VS Code, y también una página local en el 
 - **Equipo:** CPU, RAM, GPU y temperaturas, con la evolución de los últimos 10 minutos.
 - **Avance de cada agente:** qué hace ahora, cuánto lleva, y un aviso si pasa mucho tiempo sin novedades.
 - **Relanzar:** si un agente o un comando se bloquea, haz clic en él y pulsa **Relanzar**. Se cierra y la sesión de Claude que lo creó lo lanza de nuevo, hasta 3 veces.
-- **Bloqueos:** detecta lo que deja de avanzar, lo marca en rojo y lo relanza solo. El botón **Bloqueos** tiene el interruptor para apagarlo y el tiempo de espera.
+- **Bloqueos:** detecta lo que deja de avanzar, lo marca en rojo y, si lo enciendes en el botón **Bloqueos**, lo relanza solo. Ahí también eliges el tiempo de espera.
 - **Mensajes, timeline y tareas:** lo que hace cada agente y el avance de tu `TASKS.md`.
 - **En español o en inglés.** El selector **ES | EN** cambia toda la interfaz.
 - **Costo de toda la sesión.** Si pagas suscripción, es el equivalente por API, no un cobro.
@@ -33,7 +33,7 @@ Algo está bloqueado si pasa 5 minutos (o 2, o 10) sin actividad:
 | Modelo local | No hay novedades suyas y la GPU no trabaja |
 | Agente de Claude | No escribe ni tiene una herramienta en marcha |
 
-No cuenta esperar un permiso ni cargar el modelo. Con el relanzamiento automático encendido, que es como viene, se cierra lo bloqueado y se pide a su sesión que lo lance de nuevo. Un agente que solo piensa tiene el doble de tiempo.
+No cuenta esperar un permiso ni cargar el modelo. Lo bloqueado se marca en rojo y lo relanzas tú. Si enciendes el relanzamiento automático, que viene apagado, se cierra lo bloqueado y se pide a su sesión que lo lance de nuevo. Un agente que solo piensa tiene el doble de tiempo.
 
 - **Tres intentos.** Si vuelve a bloquearse, se cierra y Claude explica qué pasó. Si termina bien, la cuenta vuelve a cero.
 - **Lo delicado no se repite solo:** `git push`, despliegues, migraciones, borrados o envíos. Se reconoce por el texto del comando, así que un script con otro nombre puede pasar inadvertido.

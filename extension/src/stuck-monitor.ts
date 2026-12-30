@@ -21,7 +21,8 @@ import { commandProcesses, CONTROL_DIR, realSystem, type Relauncher, type Relaun
 import { plain, readGpu, readLoadedModels, type LoadedModel, type Process } from './resources'
 
 export const WATCH_MINUTES = [2, 5, 10]
-const DEFAULTS: WatchSettings = { auto: true, minutes: 5 }
+// Closing processes is for the user to turn on
+const DEFAULTS: WatchSettings = { auto: false, minutes: 5 }
 const TICK_MS = 5000
 /** Percent of one core. Less than this is only the process waiting */
 const BUSY_CPU = 1

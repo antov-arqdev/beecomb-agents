@@ -214,8 +214,7 @@ integrate() {
   step "pull request #$pr: análisis de GitHub y tu aprobación"
   echo "  Cuando terminen los análisis, apruébalo en: $(cd "$ROOT" && gh pr view "$pr" --json url --jq .url)/checks"
   echo "  (Review deployments → $CI_BASE → Approve). Si cierras esto, repite el comando: no vuelve a pasar el CI local."
-  wait_pr_checks "$pr"
-  (cd "$ROOT" && gh pr checks "$pr" --watch --fail-fast) || die "el pull request #$pr no pasó o no se aprobó"
+  wait_approval "$pr" || die "el pull request #$pr no pasó o no se aprobó"
   (cd "$ROOT" && gh pr merge "$pr" --merge --match-head-commit "$sha") || die "no se pudo integrar"
   git -C "$ROOT" fetch -q origin; sync_branch "$CI_BASE"
   echo; echo "✓ integrado en $CI_BASE"
@@ -228,6 +227,17 @@ base_is_locked() {
   case ",$checks," in *,approval,*true,) ;; *) return 1 ;; esac
   reviewers=$(cd "$ROOT" && gh api "repos/{owner}/{repo}/environments/$CI_BASE" --jq '[.protection_rules[]?|select(.type=="required_reviewers")|.reviewers[]]|length' 2>/dev/null) || return 1
   [ "$reviewers" -gt 0 ]
+}
+
+# La aprobación aparece al final, cuando GitHub termina: hasta entonces los demás pueden estar en verde.
+wait_approval() {
+  local state
+  while :; do
+    (cd "$ROOT" && gh pr checks "$1" --watch --fail-fast >/dev/null 2>&1) || return 1
+    state=$(cd "$ROOT" && gh pr checks "$1" --json name,bucket --jq '.[]|select(.name=="approval").bucket' 2>/dev/null)
+    case "$state" in pass) return 0 ;; fail|cancel|skipping) return 1 ;; esac
+    sleep "$CI_ESPERA_COMPROBACIONES"
+  done
 }
 
 # Número del pull request abierto de una rama a otra; lo abre si no existe.

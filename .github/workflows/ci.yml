@@ -39,3 +39,34 @@ jobs:
       - run: pnpm coverage
       - run: pnpm run build:app
       - run: pnpm run build:all
+
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Secrets (gitleaks)
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+      - name: Insecure code (Semgrep, OWASP Top 10)
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --metrics=off --quiet --json -o "$RUNNER_TEMP/out/semgrep.json" .
+          python3 ci/hallazgos.py semgrep "$RUNNER_TEMP/out/semgrep.json" ci/baseline/semgrep.txt "$RUNNER_TEMP/out"
+
+  # Waits for the owner, once everything above has passed: GitHub does not let
+  # anyone review their own pull request, but an environment does.
+  approval:
+    needs: [test, security]
+    if: github.event_name == 'pull_request' && github.base_ref == 'develop'
+    runs-on: ubuntu-latest
+    environment: develop
+    permissions: {}
+    steps:
+      - run: echo "Approved by the owner"

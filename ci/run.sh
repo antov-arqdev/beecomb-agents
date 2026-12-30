@@ -192,17 +192,43 @@ scanners() {
 
 all_stages() { run_checks; scanners scan_secrets scan_code scan_dependencies scan_api scan_quality; }
 
+# Pasa el CI local y lleva la rama a la base por pull request. La base está bloqueada en GitHub:
+# solo se integra con todos los análisis en verde y la aprobación del dueño.
 integrate() {
-  local branch sha
+  need gh; gh auth status >/dev/null 2>&1 || die "inicia sesión con: gh auth login"
+  local branch sha pr
   branch=$(git -C "$ROOT" branch --show-current); sha=$(git -C "$ROOT" rev-parse HEAD)
-  [ -n "$branch" ] && [ "$branch" != "$CI_BASE" ] || die "ejecútalo desde una rama de trabajo"
+  [ -n "$branch" ] && ! is_protected "$branch" || die "ejecútalo desde una rama de trabajo"
   [ -z "$(git -C "$ROOT" status --porcelain)" ] || die "hay cambios sin commit"
-  git -C "$ROOT" merge-base --is-ancestor "$CI_BASE" HEAD || die "tu rama no contiene $CI_BASE: actualízala primero"
-  prepare_clone; all_stages
-  git -C "$ROOT" fetch -q . "$sha:$CI_BASE" || die "no se pudo avanzar $CI_BASE"
-  echo "$sha" >> "$STATE/ci-ok"
-  echo; echo "✓ todo en verde: $CI_BASE avanzó a ${sha:0:7}. Ya puedes hacer push."
+  git -C "$ROOT" fetch -q origin || die "no se pudo consultar GitHub"
+  git -C "$ROOT" merge-base --is-ancestor "origin/$CI_BASE" HEAD || die "tu rama no contiene origin/$CI_BASE: actualízala primero"
+  if grep -qx "$sha" "$STATE/ci-ok" 2>/dev/null; then echo "✓ ${sha:0:7} ya pasó el CI local"; else
+    prepare_clone; all_stages
+    echo "$sha" >> "$STATE/ci-ok"
+  fi
+  git -C "$ROOT" push -q origin "$sha:refs/heads/$branch" || die "no se pudo subir $branch"
+  (cd "$ROOT" && gh api "repos/{owner}/{repo}/statuses/$sha" -f state=success -f context="ci local" \
+    -f description="Pruebas, secretos, OWASP y SonarQube" >/dev/null) || die "no se pudo informar el CI local"
+  pr=$(open_pr "$CI_BASE" "$branch") || die "no se pudo abrir el pull request"
+  step "pull request #$pr: análisis de GitHub y tu aprobación"
+  echo "  Cuando terminen los análisis, apruébalo en: $(cd "$ROOT" && gh pr view "$pr" --json url --jq .url)/checks"
+  echo "  (Review deployments → $CI_BASE → Approve). Si cierras esto, repite el comando: no vuelve a pasar el CI local."
+  wait_pr_checks "$pr"
+  (cd "$ROOT" && gh pr checks "$pr" --watch --fail-fast) || die "el pull request #$pr no pasó o no se aprobó"
+  (cd "$ROOT" && gh pr merge "$pr" --merge --match-head-commit "$sha") || die "no se pudo integrar"
+  git -C "$ROOT" fetch -q origin; sync_branch "$CI_BASE"
+  echo; echo "✓ integrado en $CI_BASE"
 }
+
+# Número del pull request abierto de una rama a otra; lo abre si no existe.
+open_pr() {
+  local pr
+  pr=$(find_pr "$1" "$2")
+  [ -n "$pr" ] || { (cd "$ROOT" && gh pr create --base "$1" --head "$2" --fill >/dev/null) || return 1; pr=$(find_pr "$1" "$2"); }
+  [ -n "$pr" ] && printf '%s\n' "$pr"
+}
+
+find_pr() { (cd "$ROOT" && gh pr list --base "$1" --head "$2" --state open --json number --jq '.[0].number'); }
 
 is_zero_sha() {
   case "$1" in ''|*[!0]*) return 1 ;; *) return 0 ;; esac
@@ -216,7 +242,7 @@ is_fast_forward() {
   is_zero_sha "$1" || git -C "$ROOT" merge-base --is-ancestor "$1" "$2" 2>/dev/null
 }
 
-# Hook pre-push: las ramas protegidas solo salen con un commit que pasó `integrar`.
+# Hook pre-push: la base solo cambia por pull request y la estable solo recibe lo que la base ya tiene.
 prepush() {
   local local_ref sha remote_ref remote_sha name
   while read -r local_ref sha remote_ref remote_sha; do
@@ -229,9 +255,8 @@ prepush() {
       git -C "$ROOT" merge-base --is-ancestor "$sha" "refs/remotes/origin/$CI_BASE" 2>/dev/null \
         || die "$CI_ESTABLE no puede ir por delante de $CI_BASE: sube primero $CI_BASE"
     fi
-    # Lo que ya está en la rama estable del remoto pasó su CI (p. ej. el merge commit del PR).
-    git -C "$ROOT" merge-base --is-ancestor "$sha" "refs/remotes/origin/$CI_ESTABLE" 2>/dev/null && continue
-    grep -qx "$sha" "$STATE/ci-ok" 2>/dev/null || die "$name (${sha:0:7}) no pasó el CI local: usa 'ci/run.sh integrar' desde tu rama"
+    [ "$name" = "$CI_ESTABLE" ] && continue
+    die "$name solo recibe pull requests: usa 'make integrar' desde tu rama"
   done
 }
 
@@ -266,11 +291,7 @@ publish() {
   git -C "$ROOT" fetch -q origin
   local pr ok head_sha
   [ "$(git -C "$ROOT" rev-list --count "origin/$CI_ESTABLE..origin/$CI_BASE")" -gt 0 ] || die "$CI_BASE no tiene nada nuevo para $CI_ESTABLE"
-  pr=$(cd "$ROOT" && gh pr list --base "$CI_ESTABLE" --head "$CI_BASE" --state open --json number --jq '.[0].number')
-  if [ -z "$pr" ]; then
-    (cd "$ROOT" && gh pr create --base "$CI_ESTABLE" --head "$CI_BASE" --fill >/dev/null) || die "no se pudo abrir el pull request"
-    pr=$(cd "$ROOT" && gh pr list --base "$CI_ESTABLE" --head "$CI_BASE" --state open --json number --jq '.[0].number')
-  fi
+  pr=$(open_pr "$CI_ESTABLE" "$CI_BASE") || die "no se pudo abrir el pull request"
   step "CI del pull request #$pr"
   head_sha=$(pr_head_sha "$pr") || die "no se pudo obtener el SHA del head del pull request #$pr"
   wait_pr_checks "$pr"
@@ -286,9 +307,9 @@ publish() {
 
 sync_branch() {
   if [ "$(git -C "$ROOT" branch --show-current)" = "$1" ]; then
-    git -C "$ROOT" merge -q --ff-only "origin/$CI_ESTABLE"
+    git -C "$ROOT" merge -q --ff-only "origin/$1"
   else
-    git -C "$ROOT" fetch -q . "origin/$CI_ESTABLE:$1"
+    git -C "$ROOT" fetch -q . "origin/$1:$1"
   fi
 }
 

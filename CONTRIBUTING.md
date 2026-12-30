@@ -28,9 +28,9 @@ Thank you for your interest in contributing to Beecomb Agents! This document pro
 `feature/<name>` → `develop` → `master`
 
 - `develop` is the default branch. Nobody commits directly to `develop` or `master`.
-- `develop` is locked: it only takes pull requests that pass every check and that the owner approves at the end.
+- `develop` and `master` are locked: they only take pull requests that pass every check and that the owner approves at the end.
 - `make integrar` (for the owner) runs the local checks, opens the pull request, waits for GitHub's checks and the approval, and merges.
-- `make publicar` opens the pull request from `develop` to `master`, waits for GitHub's checks, asks for confirmation and moves `master` to the same commit as `develop`. `master` is never ahead. Do not merge it from the website, since that adds a commit that `develop` does not have.
+- `make publicar` opens the pull request from `develop` to `master`, waits for GitHub's checks and the approval, and moves `master` to the same commit as `develop`. `master` is never ahead. Do not merge it from the website, since that adds a commit that `develop` does not have.
 
 ### Pull Request Guidelines
 

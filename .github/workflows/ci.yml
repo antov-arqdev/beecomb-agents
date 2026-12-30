@@ -64,9 +64,9 @@ jobs:
   # anyone review their own pull request, but an environment does.
   approval:
     needs: [test, security]
-    if: github.event_name == 'pull_request' && github.base_ref == 'develop'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    environment: develop
+    environment: ${{ github.base_ref }}
     permissions: {}
     steps:
       - run: echo "Approved by the owner"

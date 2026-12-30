@@ -17,11 +17,19 @@ Thank you for your interest in contributing to Beecomb Agents! This document pro
 ### Submitting Code
 
 1. Fork the repository
-2. Create a feature branch from `main` (`git checkout -b feature/my-feature`)
+2. Create a feature branch from `develop` (`git switch -c feature/my-feature develop`)
 3. Make your changes
 4. Test your changes thoroughly
-5. Commit with clear, descriptive messages
-6. Push to your fork and open a pull request against `main`
+5. Commit with [conventional commits](https://www.conventionalcommits.org/), such as `fix: keep the selected session`
+6. Push to your fork and open a pull request against `develop`
+
+### Branches
+
+`feature/<name>` → `develop` → `master`
+
+- `develop` is the default branch. Nobody commits directly to `develop` or `master`.
+- `make integrar` runs the local checks and moves `develop` forward only if they pass.
+- `make publicar` opens the pull request from `develop` to `master`, waits for GitHub's checks, asks for confirmation and moves `master` to the same commit as `develop`. `master` is never ahead. Do not merge it from the website, since that adds a commit that `develop` does not have.
 
 ### Pull Request Guidelines
 

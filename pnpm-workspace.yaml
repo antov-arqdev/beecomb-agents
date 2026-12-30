@@ -1,3 +1,9 @@
 packages:
   - extension
   - web
+
+# Supply chain: wait 3 days before taking a new version, no downgrade in how it was published,
+# and no dependencies of dependencies from outside the registry
+minimumReleaseAge: 4320
+trustPolicy: no-downgrade
+blockExoticSubdeps: true

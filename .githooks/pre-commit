@@ -1,0 +1,5 @@
+#!/bin/sh
+case "$(git branch --show-current)" in
+  master | main | develop) echo "✗ No se hacen commits directos en esta rama: git switch -c feature/<nombre> develop" >&2; exit 1 ;;
+esac
+if command -v gitleaks >/dev/null 2>&1; then exec gitleaks protect --staged --redact --no-banner; fi

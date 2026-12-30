@@ -1,12 +1,15 @@
 {
   "private": true,
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "setup": "node scripts/setup.js",
     "build:extension": "pnpm --filter beecomb-agents run build",
     "build:webview": "pnpm --filter beecomb-agents-web run build:webview",
     "build:all": "pnpm run build:webview && pnpm run build:extension",
     "build:app": "node app/build.js",
     "test": "node --import tsx --test \"scripts/**/*.test.ts\" \"app/src/**/*.test.ts\" && tsx --tsconfig web/tsconfig.json --test \"web/hooks/**/*.test.ts\" \"web/lib/**/*.test.ts\"",
+    "typecheck": "pnpm -r run lint && pnpm --dir extension run lint:test",
+    "coverage": "bash ci/cobertura.sh",
     "dev:extension": "pnpm --filter beecomb-agents run watch"
   },
   "devDependencies": {

@@ -8,7 +8,8 @@ import * as path from 'node:path'
 
 const ROOT = path.join(__dirname, '..')
 const CODE = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '*.ts', '*.tsx', '*.js', '*.sh'], { cwd: ROOT, encoding: 'utf8' })
-  .split('\n').filter(file => file && !/\.test\.ts$/.test(file))
+  // ci/ holds the checks of the project, which the app neither contains nor runs
+  .split('\n').filter(file => file && !/\.test\.ts$/.test(file) && !file.startsWith('ci/'))
   .map(file => ({ file, text: readFileSync(path.join(ROOT, file), 'utf8') }))
 
 test('the code names no outside address', () => {

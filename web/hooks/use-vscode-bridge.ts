@@ -97,7 +97,7 @@ export function useVSCodeBridge(): BridgeHookResult {
     es.onmessage = (e) => {
       try {
         const data = JSON.parse(e.data)
-        window.postMessage(data, '*')
+        window.postMessage(data, window.location.origin)
       } catch {}
     }
     es.onerror = () => {

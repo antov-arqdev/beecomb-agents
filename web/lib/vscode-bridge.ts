@@ -214,12 +214,8 @@ class VSCodeBridge {
     return fetch(`/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Beecomb-Token': token }, body: JSON.stringify(body) })
   }
 
-  private postToExtension(message: Record<string, unknown>): void {
-    if (this._isVSCode && typeof window !== 'undefined') {
-      // When inside VS Code iframe, post to parent (the webview frame)
-      window.parent.postMessage(message, '*')
-    }
-  }
+  /** Set by the webview; a browser has no extension to talk to. */
+  private postToExtension: (message: Record<string, unknown>) => void = () => {}
 
   /** Configure the bridge for direct VS Code webview API (production build). */
   configureWebviewApi(postMessage: (msg: Record<string, unknown>) => void): void {

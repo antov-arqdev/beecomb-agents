@@ -21,7 +21,7 @@ console.log('Building Beecomb Agents app...\n')
 
 // 1. Build the webview UI
 console.log('[1/3] Building webview...')
-execSync('npx vite build --config vite.config.app.ts', {
+execSync('node_modules/.bin/vite build --config vite.config.app.ts', {
   cwd: path.join(ROOT, 'web'),
   stdio: 'inherit',
 })

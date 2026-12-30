@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- The documentation is in English, with a Spanish version in `README.es.md`
+- How to install it from the Marketplace
+
 ## 0.1.0
 
 First version of Beecomb Agents, based on Agent Flow 0.9.7.

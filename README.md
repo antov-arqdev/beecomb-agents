@@ -1,89 +1,94 @@
 # Beecomb Agents
 
-**Tus agentes de Claude Code y tus modelos locales, en vivo, en un solo panal.**
+**Your Claude Code agents and your local models, live, in one honeycomb.**
 
-*Your Claude Code agents and local models, live in one honeycomb. The documentation is in Spanish.*
+[Léelo en español](README.es.md)
 
-![Beecomb Agents con varios agentes de ejemplo](docs/captura.jpg)
+![Beecomb Agents with several example agents](docs/screenshot.jpg)
 
-Beecomb Agents es una extensión de VS Code, y también una página local en el navegador, para ver qué hace cada agente mientras trabaja. Está pensada para un flujo en el que Claude diseña, reparte y revisa, y un modelo local (con OpenCode y Ollama) programa.
+Beecomb Agents is a VS Code extension, and also a local page in the browser, to see what each agent does while it works. It is made for a workflow where Claude designs, hands out and reviews the work, and a local model (with OpenCode and Ollama) writes the code.
 
-> Basado en [Agent Flow](https://github.com/patoles/agent-flow), de Simon Patole. Es un proyecto independiente, sin relación con Agent Flow ni respaldo de su autor.
+> Based on [Agent Flow](https://github.com/patoles/agent-flow), by Simon Patole. This is an independent project, not affiliated with Agent Flow nor endorsed by its author.
 
-## Qué muestra
+## What it shows
 
-- **Un hexágono por agente**, con su logo, modelo, esfuerzo, contexto, costo, RAM y CPU. Los modelos locales no muestran costo.
-- **Grupos por tipo:** arquitectura, implementación, pruebas, revisión y seguridad, y diagnóstico.
-- **Sus herramientas** alrededor. Con un clic en un agente, lo enfoca y aparta a los demás.
-- **Equipo:** CPU, RAM, GPU y temperaturas, con la evolución de los últimos 10 minutos.
-- **Avance de cada agente:** qué hace ahora, cuánto lleva, y un aviso si pasa mucho tiempo sin novedades.
-- **Relanzar:** si un agente o un comando se bloquea, haz clic en él y pulsa **Relanzar**. Se cierra y la sesión de Claude que lo creó lo lanza de nuevo, hasta 3 veces.
-- **Bloqueos:** detecta lo que deja de avanzar, lo marca en rojo y, si lo enciendes en el botón **Bloqueos**, lo relanza solo. Ahí también eliges el tiempo de espera.
-- **Mensajes, timeline y tareas:** lo que hace cada agente y el avance de tu `TASKS.md`.
-- **En español o en inglés.** El selector **ES | EN** cambia toda la interfaz.
-- **Costo de toda la sesión.** Si pagas suscripción, es el equivalente por API, no un cobro.
+- **One hexagon per agent**, with its logo, model, effort, context, cost, RAM and CPU. Local models show no cost.
+- **Groups by role:** architecture, implementation, testing, review and security, and diagnosis.
+- **Its tools** around it. Click an agent to focus on it and move the others away.
+- **Computer:** CPU, RAM, GPU and temperatures, with the last 10 minutes of RAM and GPU.
+- **Progress of each agent:** what it is doing, for how long, and a warning when nothing has happened for a while.
+- **Relaunch:** if an agent or a command gets stuck, click it and press **Relaunch**. It is closed, and the Claude session that created it launches it again, up to 3 times.
+- **Stuck:** finds what stopped making progress, marks it in red and, if you turn that on with the **Stuck** button, relaunches it by itself. You also choose the waiting time there.
+- **Messages, timeline and tasks:** what each agent does and the progress of your `TASKS.md`.
+- **In English or Spanish.** The **ES | EN** switch changes the whole interface.
+- **Cost of the whole session.** If you pay for a subscription, it is the API equivalent, not a charge.
 
-## Bloqueos y relanzamientos
+## Stuck work and relaunches
 
-Algo está bloqueado si pasa 5 minutos (o 2, o 10) sin actividad:
+Something is stuck after 5 minutes (or 2, or 10) without activity:
 
-| Qué | Sin actividad significa |
+| What | Without activity means |
 |---|---|
-| Comando | Sus procesos no usan la CPU |
-| Modelo local | No hay novedades suyas y la GPU no trabaja |
-| Agente de Claude | No escribe ni tiene una herramienta en marcha |
+| Command | Its processes use no CPU |
+| Local model | There is no news from it and the GPU is not working |
+| Claude agent | It neither writes nor has a tool running |
 
-No cuenta esperar un permiso ni cargar el modelo. Lo bloqueado se marca en rojo y lo relanzas tú. Si enciendes el relanzamiento automático, que viene apagado, se cierra lo bloqueado y se pide a su sesión que lo lance de nuevo. Un agente que solo piensa tiene el doble de tiempo.
+Waiting for a permission or for the model to load does not count. What is stuck is marked in red, and you relaunch it. If you turn on the automatic relaunch, which is off by default, what is stuck is closed and its session is asked to launch it again. An agent that is only thinking gets twice the time.
 
-- **Tres intentos.** Si vuelve a bloquearse, se cierra y Claude explica qué pasó. Si termina bien, la cuenta vuelve a cero.
-- **Lo delicado no se repite solo:** `git push`, despliegues, migraciones, borrados o envíos. Se reconoce por el texto del comando, así que un script con otro nombre puede pasar inadvertido.
-- **Tampoco** lo que ya estaba bloqueado al abrir el panel, ni más de 6 veces por hora en una sesión.
-- **Tareas:** la tabla muestra qué agente tiene cada tarea si su encargo menciona el id (por ejemplo, `T012`). **Relanzar** actúa sobre ese agente o, si nadie la tiene, pide a Claude que la retome.
+- **Three attempts.** If it gets stuck again, it is closed and Claude explains what happened. If it ends well, the count goes back to zero.
+- **Delicate work is not repeated by itself:** `git push`, deployments, migrations, deletions or anything that gets sent. It is recognized by the text of the command, so a script with another name can go unnoticed.
+- **Neither is** what was already stuck when you opened the panel, nor anything beyond 6 relaunches per hour in a session.
+- **Tasks:** the table shows which agent has each task if its assignment mentions the id (for example, `T012`). **Relaunch** acts on that agent or, if nobody has the task, asks Claude to take it up.
 
-**Límites:** una herramienta que no sea un comando y se quede colgada no se detecta, porque se ve igual que una que espera permiso. Un comando que solo espera a la red puede parecer bloqueado.
+**Limits:** a tool that hangs and is not a command is not detected, because it looks the same as one waiting for a permission. A command that only waits for the network can look stuck.
 
-## Requisitos
+## Requirements
 
-- [Node.js](https://nodejs.org/) 20 o posterior y [pnpm](https://pnpm.io/)
-- Claude Code o Codex
-- VS Code 1.85 o posterior, para la extensión
-- OpenCode y Ollama, solo para ver modelos locales
+- Claude Code or Codex
+- [Node.js](https://nodejs.org/) 20 or later: the Claude Code hooks use it
+- VS Code 1.85 or later, for the extension
+- [pnpm](https://pnpm.io/), only to build from source
+- OpenCode and Ollama, only to see local models
 
-El consumo del equipo se ha probado en un Mac con Apple Silicon. Las temperaturas solo existen ahí.
+The computer usage has been tested on a Mac with Apple Silicon. Temperatures only exist there.
 
-## Instalación
+## Installation
+
+### In VS Code
+
+1. Open Extensions (`Cmd+Shift+X`, or `Ctrl+Shift+X` on Windows and Linux), search for **Beecomb Agents** and install it.
+2. Open the folder of the project where you use Claude Code.
+3. Press `Cmd+Alt+A` (`Ctrl+Alt+A` on Windows and Linux).
+4. Start a new Claude Code session in that folder: the ones that were already open may not send every event.
+
+### From source
 
 ```bash
 git clone https://github.com/antov-arqdev/beecomb-agents.git
 cd beecomb-agents
 pnpm install
-```
-
-### En VS Code
-
-```bash
 cd extension
 npx @vscode/vsce package --no-dependencies -o ../beecomb-agents.vsix
 code --install-extension ../beecomb-agents.vsix
 ```
 
-Recarga la ventana y pulsa `Cmd+Alt+A` (`Ctrl+Alt+A` en Windows y Linux).
+### In the browser
 
-### En el navegador
+With the source downloaded and `pnpm install` done:
 
 ```bash
 pnpm run build:app
 ```
 
-Después, desde la carpeta del proyecto que quieras observar:
+Then, from the folder of the project that you want to watch:
 
 ```bash
-/ruta/a/beecomb-agents/beecomb.sh
+/path/to/beecomb-agents/beecomb.sh
 ```
 
-### Modelos locales con OpenCode
+### Local models with OpenCode
 
-Copia el plugin y reinicia el servicio de OpenCode:
+From the source folder, copy the plugin and restart the OpenCode service:
 
 ```bash
 mkdir -p ~/.config/opencode/plugins
@@ -91,47 +96,48 @@ cp opencode-plugin/beecomb-agents.js ~/.config/opencode/plugins/
 opencode service restart
 ```
 
-Cuando Claude lance `opencode run`, el modelo local aparecerá unido a su sesión.
+When Claude launches `opencode run`, the local model appears joined to its session.
 
-## Teclas
+## Keys
 
-| Tecla | Acción |
+| Key | Action |
 |---|---|
-| `C` | Mensajes |
-| `T` | Cronología y tareas |
-| `K` | Tareas |
-| `R` | Equipo |
-| `L` | Leyenda |
-| `Shift+F` | Ver todo el panal |
-| `Esc` | Quitar el foco |
+| `C` | Messages |
+| `T` | Timeline and tasks |
+| `K` | Tasks |
+| `B` | Stuck |
+| `R` | Computer |
+| `L` | Legend |
+| `Shift+F` | See the whole honeycomb |
+| `Esc` | Leave the focus |
 
-## Ajustes de VS Code
+## VS Code settings
 
-| Ajuste | Por defecto | Para qué |
+| Setting | Default | What for |
 |---|---|---|
-| `beecomb.runtime` | `auto` | Qué observar: `auto`, `claude` o `codex` |
-| `beecomb.autoOpen` | `false` | Abrir el panel cuando empiece una sesión |
-| `beecomb.eventLogPath` | vacío | Leer eventos de un archivo JSONL |
+| `beecomb.runtime` | `auto` | What to watch: `auto`, `claude` or `codex` |
+| `beecomb.autoOpen` | `false` | Open the panel when a session starts |
+| `beecomb.eventLogPath` | empty | Read events from a JSONL file |
 
-## Privacidad
+## Privacy
 
-- **Sin telemetría.** No envía nada a Agent Flow, a su autor ni a nadie: se eliminó del código, una prueba automática falla si aparece una dirección externa y la página tiene bloqueadas las conexiones fuera de tu equipo.
-- Los datos se leen y se muestran en tu equipo, con servidores que solo escuchan en `127.0.0.1`.
-- **Añade hooks a `~/.claude/settings.json`** la primera vez que abres el panel. Envían los eventos de Claude Code a Beecomb Agents, dentro de tu equipo, y entregan a la sesión el aviso cuando pulsas **Relanzar**.
-- La página muestra tus mensajes y comandos sin pedir contraseña: mientras está abierta, otros programas de tu equipo podrían leerla.
-- **Relanzar cierra procesos**, solo los de tus sesiones de Claude Code: cuando lo confirmas o, si el relanzamiento automático está encendido, cuando se bloquean. Otras páginas web no pueden pedirlo.
+- **No telemetry.** It sends nothing to Agent Flow, to its author or to anyone: it was removed from the code, an automatic test fails if an outside address appears, and the page has connections outside your computer blocked.
+- The data is read and shown on your computer, with servers that only listen on `127.0.0.1`.
+- **It adds hooks to `~/.claude/settings.json`** the first time you open the panel. They send the Claude Code events to Beecomb Agents, inside your computer, and hand the notice to the session when you press **Relaunch**.
+- The page shows your messages and commands without asking for a password: while it is open, other programs on your computer could read it.
+- **Relaunching closes processes**, only those of your Claude Code sessions: when you confirm it or, if the automatic relaunch is on, when they get stuck. Other web pages cannot ask for it.
 
-## Desarrollo
+## Development
 
 ```bash
-pnpm run build:app           # versión del navegador, en app/dist
-pnpm run build:all           # extensión, en extension/dist
-pnpm test                    # scripts, app y web
-pnpm --dir extension test    # extensión
+pnpm run build:app           # browser version, in app/dist
+pnpm run build:all           # extension, in extension/dist
+pnpm test                    # scripts, app and web
+pnpm --dir extension test    # extension
 ```
 
-## Licencia
+## License
 
-[Apache 2.0](LICENSE). Consulta [NOTICE](NOTICE) y [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[Apache 2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-«Agent Flow» es una marca de Simon Patole. Los logos de los modelos pertenecen a sus dueños y solo sirven para identificarlos.
+"Agent Flow" is a trademark of Simon Patole. The model logos belong to their owners and are only used to identify them.

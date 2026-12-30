@@ -202,6 +202,7 @@ integrate() {
   [ -z "$(git -C "$ROOT" status --porcelain)" ] || die "hay cambios sin commit"
   git -C "$ROOT" fetch -q origin || die "no se pudo consultar GitHub"
   git -C "$ROOT" merge-base --is-ancestor "origin/$CI_BASE" HEAD || die "tu rama no contiene origin/$CI_BASE: actualízala primero"
+  base_is_locked || die "$CI_BASE no está bloqueada en GitHub con tu aprobación: no se integra sin ella"
   if grep -qx "$sha" "$STATE/ci-ok" 2>/dev/null; then echo "✓ ${sha:0:7} ya pasó el CI local"; else
     prepare_clone; all_stages
     echo "$sha" >> "$STATE/ci-ok"
@@ -218,6 +219,15 @@ integrate() {
   (cd "$ROOT" && gh pr merge "$pr" --merge --match-head-commit "$sha") || die "no se pudo integrar"
   git -C "$ROOT" fetch -q origin; sync_branch "$CI_BASE"
   echo; echo "✓ integrado en $CI_BASE"
+}
+
+# Sin el bloqueo y sin un revisor, el paso de aprobación saldría en verde solo.
+base_is_locked() {
+  local checks reviewers
+  checks=$(cd "$ROOT" && gh api "repos/{owner}/{repo}/branches/$CI_BASE/protection" --jq '[.required_status_checks.contexts[], (.enforce_admins.enabled|tostring)]|join(",")' 2>/dev/null) || return 1
+  case ",$checks," in *,approval,*true,) ;; *) return 1 ;; esac
+  reviewers=$(cd "$ROOT" && gh api "repos/{owner}/{repo}/environments/$CI_BASE" --jq '[.protection_rules[]?|select(.type=="required_reviewers")|.reviewers[]]|length' 2>/dev/null) || return 1
+  [ "$reviewers" -gt 0 ]
 }
 
 # Número del pull request abierto de una rama a otra; lo abre si no existe.

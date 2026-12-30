@@ -41,6 +41,7 @@ function setup() {
   return { dir, world, monitor, make, see, run, after, relauncher, state: () => state! }
 }
 const manual = (s: ReturnType<typeof setup>) => { s.monitor.configure({ auto: false, minutes: 5 }); return s }
+const automatic = (s: ReturnType<typeof setup>) => { s.monitor.configure({ auto: true, minutes: 5 }); return s }
 
 test('a command is stuck when its processes use no CPU for that long', async () => {
   const { world, run, after } = manual(setup())
@@ -93,7 +94,7 @@ test('a local model is not stuck while it loads or works', async () => {
 })
 
 test('by itself it relaunches a command up to 3 times and then closes it', async () => {
-  const { dir, world, monitor, see, run, after, state } = setup()
+  const { dir, world, monitor, see, run, after, state } = automatic(setup())
   for (let n = 1; n <= 4; n++) {
     run('make verify', { id: `t${n}` })
     await after(5)
@@ -110,7 +111,7 @@ test('by itself it relaunches a command up to 3 times and then closes it', async
 })
 
 test('what ends well starts from zero the next time', async () => {
-  const { world, see, run, after, state } = setup()
+  const { world, see, run, after, state } = automatic(setup())
   run('make verify')
   await after(5)
   world.running.length = 0
@@ -124,7 +125,7 @@ test('what ends well starts from zero the next time', async () => {
 })
 
 test('an agent has twice the time, is told once and only by one panel', async () => {
-  const { dir, monitor, make, see, after } = setup()
+  const { dir, monitor, make, see, after } = automatic(setup())
   const other = make()
   see('message', { agent: 'qa', content: 'x' })
   other.observe({ time: 0, type: 'message', payload: { agent: 'qa' }, sessionId: 's1' })
@@ -144,7 +145,7 @@ test('an agent has twice the time, is told once and only by one panel', async ()
 })
 
 test('nothing delicate nor unseen is relaunched by itself', async () => {
-  const { world, see, run, after } = setup()
+  const { world, see, run, after } = automatic(setup())
   run('git push origin main')
   run('make verify', { id: 't2', at: world.now - 10 * MIN })
   see('tool_call_start', { agent: 'qa', tool: 'Bash', toolUseId: 'q', inputData: { command: 'pnpm db:migrate' } })
@@ -154,7 +155,7 @@ test('nothing delicate nor unseen is relaunched by itself', async () => {
 })
 
 test('a session that keeps getting stuck is left to the user', async () => {
-  const { world, run, after } = setup()
+  const { world, run, after } = automatic(setup())
   for (let n = 1; n <= 7; n++) run(`make paso${n}`, { id: `t${n}` })
   const items = await after(5)
   assert.equal(world.killed.length, 6)
@@ -163,7 +164,7 @@ test('a session that keeps getting stuck is left to the user', async () => {
 
 test('the choice is kept and must be valid', () => {
   const { monitor, make } = setup()
-  assert.deepEqual(monitor.settings(), { auto: true, minutes: 5 })
+  assert.deepEqual(monitor.settings(), { auto: false, minutes: 5 }, 'nothing is closed until the user turns it on')
   assert.equal(monitor.configure({ auto: true, minutes: 0 }), undefined)
   monitor.configure({ auto: false, minutes: 10 })
   assert.deepEqual(make().settings(), { auto: false, minutes: 10 })

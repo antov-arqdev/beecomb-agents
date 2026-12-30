@@ -1,0 +1,13 @@
+{
+  "text.open-beecomb-agents": "Abrir Beecomb Agents",
+  "text.open-beecomb-agents-to-side": "Abrir Beecomb Agents al lado",
+  "text.connect-to-running-agent": "Conectar con un agente en marcha",
+  "text.configure-claude-code-hooks": "Configurar los hooks de Claude Code",
+  "text.your-claude-code-agents-and-local-models": "Tus agentes de Claude Code y modelos locales, en vivo en un panal",
+  "text.watch-both-claude-code-and-codex-session": "Sigue a la vez las sesiones de Claude Code y de Codex (por defecto)",
+  "text.watch-only-claude-code-sessions": "Sigue solo las sesiones de Claude Code",
+  "text.watch-only-codex-sessions": "Sigue solo las sesiones de Codex",
+  "text.which-agent-runtime-s-to-watch-in-auto-m": "Qué agentes seguir. En automático, los que no uses no afectan en nada.",
+  "text.path-to-jsonl-event-log-file-to-watch-fo": "Ruta de un archivo JSONL del que leer eventos",
+  "text.automatically-open-the-visualizer-when-a": "Abre el panel cuando empieza una sesión"
+}

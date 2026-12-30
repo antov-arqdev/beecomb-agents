@@ -1,0 +1,117 @@
+# Beecomb Agents
+
+**Tus agentes de Claude Code y tus modelos locales, en vivo, en un solo panal.**
+
+*Your Claude Code agents and local models, live in one honeycomb. The documentation is in Spanish.*
+
+![Beecomb Agents con varios agentes de ejemplo](docs/captura.jpg)
+
+Beecomb Agents es una extensión de VS Code, y también una página local en el navegador, para ver qué hace cada agente mientras trabaja. Está pensada para un flujo en el que Claude diseña, reparte y revisa, y un modelo local (con OpenCode y Ollama) programa.
+
+> Basado en [Agent Flow](https://github.com/patoles/agent-flow), de Simon Patole. Es un proyecto independiente, sin relación con Agent Flow ni respaldo de su autor.
+
+## Qué muestra
+
+- **Un hexágono por agente**, con su logo, modelo, esfuerzo, contexto, costo, RAM y CPU. Los modelos locales no muestran costo.
+- **Grupos por tipo:** arquitectura, implementación, pruebas, revisión y seguridad, y diagnóstico.
+- **Sus herramientas** alrededor. Con un clic en un agente, lo enfoca y aparta a los demás.
+- **Equipo:** CPU, RAM, GPU y temperaturas, con la evolución de los últimos 10 minutos.
+- **Avance de cada agente:** qué hace ahora, cuánto lleva, y un aviso si pasa mucho tiempo sin novedades.
+- **Relanzar:** si un agente o un comando se bloquea, haz clic en él y pulsa **Relanzar**. Se cierra y la sesión de Claude que lo creó lo lanza de nuevo, hasta 3 veces.
+- **Mensajes, timeline y tareas:** lo que hace cada agente y el avance de tu `TASKS.md`.
+- **En español o en inglés.** El selector **ES | EN** cambia toda la interfaz.
+- **Costo de toda la sesión.** Si pagas suscripción, es el equivalente por API, no un cobro.
+
+## Requisitos
+
+- [Node.js](https://nodejs.org/) 20 o posterior y [pnpm](https://pnpm.io/)
+- Claude Code o Codex
+- VS Code 1.85 o posterior, para la extensión
+- OpenCode y Ollama, solo para ver modelos locales
+
+El consumo del equipo se ha probado en un Mac con Apple Silicon. Las temperaturas solo existen ahí.
+
+## Instalación
+
+```bash
+git clone https://github.com/antov-arqdev/beecomb-agents.git
+cd beecomb-agents
+pnpm install
+```
+
+### En VS Code
+
+```bash
+cd extension
+npx @vscode/vsce package --no-dependencies -o ../beecomb-agents.vsix
+code --install-extension ../beecomb-agents.vsix
+```
+
+Recarga la ventana y pulsa `Cmd+Alt+A` (`Ctrl+Alt+A` en Windows y Linux).
+
+### En el navegador
+
+```bash
+pnpm run build:app
+```
+
+Después, desde la carpeta del proyecto que quieras observar:
+
+```bash
+/ruta/a/beecomb-agents/beecomb.sh
+```
+
+### Modelos locales con OpenCode
+
+Copia el plugin y reinicia el servicio de OpenCode:
+
+```bash
+mkdir -p ~/.config/opencode/plugins
+cp opencode-plugin/beecomb-agents.js ~/.config/opencode/plugins/
+opencode service restart
+```
+
+Cuando Claude lance `opencode run`, el modelo local aparecerá unido a su sesión.
+
+## Teclas
+
+| Tecla | Acción |
+|---|---|
+| `C` | Mensajes |
+| `T` | Cronología y tareas |
+| `K` | Tareas |
+| `R` | Equipo |
+| `L` | Leyenda |
+| `Shift+F` | Ver todo el panal |
+| `Esc` | Quitar el foco |
+
+## Ajustes de VS Code
+
+| Ajuste | Por defecto | Para qué |
+|---|---|---|
+| `beecomb.runtime` | `auto` | Qué observar: `auto`, `claude` o `codex` |
+| `beecomb.autoOpen` | `false` | Abrir el panel cuando empiece una sesión |
+| `beecomb.eventLogPath` | vacío | Leer eventos de un archivo JSONL |
+
+## Privacidad
+
+- **Sin telemetría.** No envía nada a Agent Flow, a su autor ni a nadie: se eliminó del código, una prueba automática falla si aparece una dirección externa y la página tiene bloqueadas las conexiones fuera de tu equipo.
+- Los datos se leen y se muestran en tu equipo, con servidores que solo escuchan en `127.0.0.1`.
+- **Añade hooks a `~/.claude/settings.json`** la primera vez que abres el panel. Envían los eventos de Claude Code a Beecomb Agents, dentro de tu equipo, y entregan a la sesión el aviso cuando pulsas **Relanzar**.
+- La página muestra tus mensajes y comandos sin pedir contraseña: mientras está abierta, otros programas de tu equipo podrían leerla.
+- **Relanzar cierra procesos**, solo los de la sesión elegida y solo cuando lo confirmas. Otras páginas web no pueden pedirlo.
+
+## Desarrollo
+
+```bash
+pnpm run build:app           # versión del navegador, en app/dist
+pnpm run build:all           # extensión, en extension/dist
+pnpm test                    # scripts, app y web
+pnpm --dir extension test    # extensión
+```
+
+## Licencia
+
+[Apache 2.0](LICENSE). Consulta [NOTICE](NOTICE) y [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+«Agent Flow» es una marca de Simon Patole. Los logos de los modelos pertenecen a sus dueños y solo sirven para identificarlos.

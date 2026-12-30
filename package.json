@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "build:extension": "pnpm --filter beecomb-agents run build",
+    "build:webview": "pnpm --filter beecomb-agents-web run build:webview",
+    "build:all": "pnpm run build:webview && pnpm run build:extension",
+    "build:app": "node app/build.js",
+    "test": "node --import tsx --test \"scripts/**/*.test.ts\" \"app/src/**/*.test.ts\" && tsx --tsconfig web/tsconfig.json --test \"web/hooks/**/*.test.ts\" \"web/lib/**/*.test.ts\"",
+    "dev:extension": "pnpm --filter beecomb-agents run watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.18"
+  }
+}

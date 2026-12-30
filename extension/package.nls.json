@@ -1,0 +1,13 @@
+{
+  "text.open-beecomb-agents": "Open Beecomb Agents",
+  "text.open-beecomb-agents-to-side": "Open Beecomb Agents to Side",
+  "text.connect-to-running-agent": "Connect to Running Agent",
+  "text.configure-claude-code-hooks": "Configure Claude Code Hooks",
+  "text.your-claude-code-agents-and-local-models": "Your Claude Code agents and local models, live in one honeycomb",
+  "text.watch-both-claude-code-and-codex-session": "Watch both Claude Code and Codex sessions concurrently (default)",
+  "text.watch-only-claude-code-sessions": "Watch only Claude Code sessions",
+  "text.watch-only-codex-sessions": "Watch only Codex sessions",
+  "text.which-agent-runtime-s-to-watch-in-auto-m": "Which agent runtime(s) to watch. In auto mode, runtimes you don't use are harmless no-ops (no session directory = nothing to scan).",
+  "text.path-to-jsonl-event-log-file-to-watch-fo": "Path to JSONL event log file to watch for agent events",
+  "text.automatically-open-the-visualizer-when-a": "Automatically open the visualizer when an agent session starts"
+}

@@ -1,0 +1,95 @@
+// Modified from Agent Flow 0.9.7 (Apache-2.0); see NOTICE.
+import { useEffect, useRef } from "react"
+
+export function useKeyboardShortcuts(actions: {
+  togglePlayPause: () => void
+  toggleFilePanel: () => void
+  toggleMessages: () => void
+  toggleTimeline: () => void
+  toggleTasks: () => void
+  toggleMachine: () => void
+  toggleLegend: () => void
+  toggleHexGrid: () => void
+  toggleStats: () => void
+  toggleCostOverlay: () => void
+  zoomToFit: () => void
+  clearSelection: () => void
+  deselectAgent: () => void
+  toggleMute: () => void
+  setSpeed: (speed: number) => void
+  selectedAgentId: string | null
+}): void {
+  const actionsRef = useRef(actions)
+  actionsRef.current = actions
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const a = actionsRef.current
+
+      switch (e.key) {
+        case ' ':
+          e.preventDefault()
+          a.togglePlayPause()
+          break
+        case 'f':
+          a.toggleFilePanel()
+          break
+        case 'F':
+          a.zoomToFit()
+          break
+        case 't':
+        case 'T':
+          a.toggleTimeline()
+          break
+        case 'k':
+        case 'K':
+          a.toggleTasks()
+          break
+        case 'r':
+        case 'R':
+          if (!e.metaKey && !e.ctrlKey) a.toggleMachine()
+          break
+        case 'l':
+        case 'L':
+          a.toggleLegend()
+          break
+        case 'Delete':
+        case 'Backspace':
+          if (a.selectedAgentId) {
+            a.deselectAgent()
+          }
+          break
+        case 'Escape':
+          a.clearSelection()
+          break
+        case 'c':
+        case 'C':
+          a.toggleMessages()
+          break
+        case 'g':
+        case 'G':
+          a.toggleHexGrid()
+          break
+        case 's':
+        case 'S':
+          a.toggleStats()
+          break
+        case '$':
+          a.toggleCostOverlay()
+          break
+        case 'm':
+        case 'M':
+          a.toggleMute()
+          break
+        case '1': a.setSpeed(0.5); break
+        case '2': a.setSpeed(1); break
+        case '3': a.setSpeed(2); break
+        case '4': a.setSpeed(4); break
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+}

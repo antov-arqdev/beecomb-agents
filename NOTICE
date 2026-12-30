@@ -1,0 +1,20 @@
+Beecomb Agents
+Copyright 2026 antov-arqdev
+
+This product is a modified version of Agent Flow 0.9.7
+(https://github.com/patoles/agent-flow), Copyright Simon Patole and
+contributors, licensed under the Apache License, Version 2.0.
+
+"Agent Flow" is a trademark of Simon Patole. Beecomb Agents is an independent
+project: it is not affiliated with, sponsored by or endorsed by Agent Flow.
+
+Beecomb Agents started from the source code of Agent Flow 0.9.7, commit
+27fa36cd637332ffa5016a6d36ff23359163a13f of its repository.
+
+- "Modified from Agent Flow" at the top of a file: it comes from Agent Flow and
+  was changed here.
+- "Part of Beecomb Agents": it was written for this project.
+- Source files with neither: they come from Agent Flow as they were.
+
+The package.json and tsconfig files, pnpm-lock.yaml, .gitignore and the
+documentation were changed too.

@@ -1,0 +1,30 @@
+// Modified from Agent Flow 0.9.7 (Apache-2.0); see NOTICE.
+/**
+ * Beecomb Agents — standalone web app for visualizing AI agent orchestration.
+ *
+ * Starts a local server that:
+ *   1. Receives events from agent hooks
+ *   2. Watches JSONL transcript files for active sessions
+ *   3. Serves the visualizer UI and streams events via SSE
+ *   4. Opens the browser automatically
+ *
+ * Usage: npx beecomb-agents-app [--port <number>] [--no-open]
+ */
+import { parseArgs } from './args'
+import { ensureSetup } from '../../scripts/setup'
+import { startServer } from './server'
+
+const args = parseArgs(process.argv.slice(2))
+
+console.log('Beecomb Agents\n')
+
+// Ensure hooks are configured
+ensureSetup()
+
+// Start the server
+startServer({
+  port: args.port,
+  openBrowser: args.open,
+  workspace: process.cwd(),
+  verbose: args.verbose,
+})

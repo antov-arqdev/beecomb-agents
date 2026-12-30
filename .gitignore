@@ -1,0 +1,31 @@
+node_modules
+dist
+.vite
+*.local
+*.vsix
+
+# Auto-generated
+/extension/README.md
+/extension/LICENSE
+/extension/NOTICE
+/extension/THIRD_PARTY_NOTICES.md
+/app/README.md
+/app/LICENSE
+/app/NOTICE
+/app/THIRD_PARTY_NOTICES.md
+app/dist/
+*.tsbuildinfo
+
+# Local IDE config
+extension/.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Claude Code
+.claude/
+
+# Subdirectory lock files (project uses pnpm workspace)
+extension/package-lock.json
+
+.DS_Store

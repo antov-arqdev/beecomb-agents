@@ -1,0 +1,66 @@
+// Modified from Agent Flow 0.9.7 (Apache-2.0); see NOTICE.
+import type { SimulationState } from './types'
+import { arrangeAgents } from './arrange-agents'
+import { recentToolCalls } from './animate'
+import { AGENT_KEEP_S, AGENT_DONE_OPACITY, TOOL_MAX_RUNNING_S, DISCOVERY_HOLD_S, BUBBLE_VISIBLE_S, MIN_VISIBLE_OPACITY } from '@/lib/canvas-constants'
+
+/** Snap visual properties to their analytically correct values at a given time (used during seek) */
+export function snapVisualState(state: SimulationState, targetTime: number): SimulationState {
+
+  const newAgents = new Map(state.agents)
+  for (const [id, agent] of newAgents) {
+    if (agent.state === 'complete' && !agent.isMain && targetTime - (agent.completeTime ?? 0) >= AGENT_KEEP_S) {
+      // Remove completed sub-agents entirely during seek
+      newAgents.delete(id)
+      continue
+    }
+    const snapped = { ...agent }
+    if (agent.state !== 'complete') {
+      snapped.opacity = 1
+      snapped.scale = 1
+      snapped.timeAlive = targetTime - agent.spawnTime
+    } else {
+      snapped.opacity = AGENT_DONE_OPACITY
+      snapped.scale = 1
+    }
+    snapped.messageBubbles = agent.messageBubbles.filter(b => targetTime - b.time <= BUBBLE_VISIBLE_S)
+    newAgents.set(id, snapped)
+  }
+
+  for (const [id, agent] of arrangeAgents(newAgents)) newAgents.set(id, { ...agent, ...agent.home, home: undefined })
+
+  const newToolCalls = new Map(state.toolCalls)
+  const keep = recentToolCalls(state.toolCalls, targetTime)
+  for (const [id, tc] of newToolCalls) {
+    const snapped = { ...tc }
+    if (tc.state === 'running') {
+      snapped.opacity = (targetTime - tc.startTime) > TOOL_MAX_RUNNING_S ? 0 : 1
+    } else {
+      snapped.opacity = keep.has(id) ? 1 : 0
+    }
+    newToolCalls.set(id, snapped)
+  }
+
+  // Filter edges: only keep edges where both endpoints are visible
+  const newEdges = state.edges
+    .map(e => {
+      const fromAgent = newAgents.get(e.from)
+      const toAgent = newAgents.get(e.to)
+      const toTool = newToolCalls.get(e.to)
+      const fromVisible = fromAgent && fromAgent.opacity > MIN_VISIBLE_OPACITY
+      const toVisible = (toAgent && toAgent.opacity > MIN_VISIBLE_OPACITY) || (toTool && toTool.opacity > MIN_VISIBLE_OPACITY)
+      return { ...e, opacity: (fromVisible && toVisible) ? 1 : 0 }
+    })
+    .filter(e => e.opacity > 0)
+
+  const newDiscoveries = state.discoveries.map(d => {
+    const age = targetTime - d.timestamp
+    return { ...d, x: d.targetX, y: d.targetY, opacity: age < DISCOVERY_HOLD_S ? 0.9 : 0 }
+  }).filter(d => d.opacity > 0)
+
+  return {
+    ...state,
+    agents: newAgents, toolCalls: newToolCalls,
+    edges: newEdges, particles: [], discoveries: newDiscoveries,
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "name": "beecomb-agents",
+  "displayName": "Beecomb Agents",
+  "description": "%text.your-claude-code-agents-and-local-models%",
+  "version": "0.1.0",
+  "publisher": "antov-arqdev",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/antov-arqdev/beecomb-agents"
+  },
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "llm",
+    "agent",
+    "claude",
+    "codex",
+    "ai",
+    "visualization",
+    "orchestration"
+  ],
+  "activationEvents": [
+    "onWebviewPanel:beecomb"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "beecomb.open",
+        "title": "%text.open-beecomb-agents%",
+        "category": "Beecomb Agents"
+      },
+      {
+        "command": "beecomb.openToSide",
+        "title": "%text.open-beecomb-agents-to-side%",
+        "category": "Beecomb Agents"
+      },
+      {
+        "command": "beecomb.connectToAgent",
+        "title": "%text.connect-to-running-agent%",
+        "category": "Beecomb Agents"
+      },
+      {
+        "command": "beecomb.configureHooks",
+        "title": "%text.configure-claude-code-hooks%",
+        "category": "Beecomb Agents"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "beecomb.open",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a"
+      }
+    ],
+    "configuration": {
+      "title": "Beecomb Agents",
+      "properties": {
+        "beecomb.runtime": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "claude",
+            "codex"
+          ],
+          "enumDescriptions": [
+            "%text.watch-both-claude-code-and-codex-session%",
+            "%text.watch-only-claude-code-sessions%",
+            "%text.watch-only-codex-sessions%"
+          ],
+          "default": "auto",
+          "description": "%text.which-agent-runtime-s-to-watch-in-auto-m%"
+        },
+        "beecomb.eventLogPath": {
+          "type": "string",
+          "default": "",
+          "description": "%text.path-to-jsonl-event-log-file-to-watch-fo%"
+        },
+        "beecomb.autoOpen": {
+          "type": "boolean",
+          "default": false,
+          "description": "%text.automatically-open-the-visualizer-when-a%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "cp ../README.md ../LICENSE ../NOTICE ../THIRD_PARTY_NOTICES.md . && pnpm run build:all",
+    "build": "node esbuild.js",
+    "build:webview": "cd ../web && pnpm run build:webview",
+    "build:all": "pnpm run build:webview && pnpm run build",
+    "watch": "node esbuild.js --watch",
+    "package": "vsce package",
+    "lint": "tsc --noEmit",
+    "lint:test": "tsc --noEmit --project tsconfig.test.json",
+    "test": "tsx --test test/**/*.test.ts",
+    "vscode:uninstall": "node scripts/uninstall.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.18",
+    "typescript": "^5.3.0"
+  }
+}

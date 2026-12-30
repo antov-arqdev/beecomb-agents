@@ -121,7 +121,10 @@ export interface TopBarProps {
   showMachine: boolean
   showLegend: boolean
   isMuted: boolean
-  onTogglePanel: (panel: 'files' | 'cost' | 'legend') => void
+  showStuck: boolean
+  /** How many things got stuck in this session */
+  stuckCount: number
+  onTogglePanel: (panel: 'files' | 'cost' | 'legend' | 'stuck') => void
   onToggleMessages: () => void
   onToggleTimeline: () => void
   onToggleTasks: () => void
@@ -135,7 +138,7 @@ export const TopBar = memo(function TopBar({
   onSelectSession, onCloseSession,
   isVSCode, connectionStatus,
   agentCount, totalTokens, totalCost,
-  showFileAttention, showCostOverlay, showMessages, unreadMessages, showTimeline, showTasks, showMachine, showLegend, isMuted,
+  showFileAttention, showCostOverlay, showMessages, unreadMessages, showTimeline, showTasks, showMachine, showLegend, showStuck, stuckCount, isMuted,
   onTogglePanel, onToggleMessages, onToggleTimeline, onToggleTasks, onToggleMachine, onToggleMute, onChangeLanguage,
 }: TopBarProps) {
   const language = useLanguage()
@@ -196,6 +199,10 @@ export const TopBar = memo(function TopBar({
         <ToggleButton active={showTimeline} onClick={onToggleTimeline}>{t('Cronología')}</ToggleButton>
         <ToggleButton active={showTasks} onClick={onToggleTasks}>{t('Tareas')}</ToggleButton>
         <ToggleButton active={showMachine} onClick={onToggleMachine}>{t('Equipo')}</ToggleButton>
+        <ToggleButton active={showStuck} onClick={() => onTogglePanel('stuck')}>
+          {t('Bloqueos')}
+          {stuckCount > 0 && <span className="ml-1 px-1 rounded-full" style={{ background: COLORS.error, color: COLORS.void }}>{stuckCount}</span>}
+        </ToggleButton>
         <ToggleButton active={showLegend} onClick={() => onTogglePanel('legend')}>{t('Leyenda')}</ToggleButton>
         <LanguageSwitch language={language} onChange={onChangeLanguage} />
         <ToggleButton label={t('Sonido')} active={!isMuted} onClick={onToggleMute} style={{ border: `1px solid ${COLORS.toggleBorder}` }}>

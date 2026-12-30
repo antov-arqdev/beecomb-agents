@@ -9,6 +9,7 @@ export function useKeyboardShortcuts(actions: {
   toggleTasks: () => void
   toggleMachine: () => void
   toggleLegend: () => void
+  toggleStuck: () => void
   toggleHexGrid: () => void
   toggleStats: () => void
   toggleCostOverlay: () => void
@@ -53,6 +54,10 @@ export function useKeyboardShortcuts(actions: {
         case 'l':
         case 'L':
           a.toggleLegend()
+          break
+        case 'b':
+        case 'B':
+          if (!e.metaKey && !e.ctrlKey) a.toggleStuck()
           break
         case 'Delete':
         case 'Backspace':

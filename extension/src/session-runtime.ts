@@ -11,7 +11,7 @@
  */
 
 import * as vscode from 'vscode'
-import type { AgentEvent, SessionInfo, RelaunchResult, RelaunchTarget } from './protocol'
+import type { AgentEvent, SessionInfo, RelaunchResult, RelaunchTarget, WatchSettings } from './protocol'
 import { VisualizerPanel } from './webview-provider'
 import { SESSION_ID_DISPLAY, STATUS_MESSAGE_DURATION_MS } from './constants'
 import type { TypedDisposable, TypedEvent } from './typed-event-emitter'
@@ -53,6 +53,8 @@ export interface AgentRuntime {
   connectionStatus(): string
   /** Relaunch what the user says got stuck, where the runtime can. */
   relaunch?(target: RelaunchTarget): Promise<RelaunchResult>
+  /** Choose when something is stuck and whether to relaunch it. */
+  setWatch?(settings: WatchSettings): void
   dispose(): void
 }
 

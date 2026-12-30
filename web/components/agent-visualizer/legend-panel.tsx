@@ -60,7 +60,7 @@ const TOOL_NAMES: ReadonlyArray<[string, string]> = [
 ]
 
 const SHORTCUTS: ReadonlyArray<[string, string]> = [
-  ['T', 'cronología y tareas'], ['K', 'tareas'], ['R', 'recursos del equipo'], ['L', 'esta leyenda'],
+  ['T', 'cronología y tareas'], ['K', 'tareas'], ['R', 'recursos del equipo'], ['L', 'esta leyenda'], ['B', 'bloqueos'],
   ['F', 'archivos'], ['C', 'mensajes'], ['$', 'costo'], ['Mayús + F', 'ver todo'],
   ['G', 'cuadrícula'], ['Espacio', 'pausar o seguir'], ['Esc', 'quitar el foco'],
 ]
@@ -102,9 +102,17 @@ export function LegendPanel({ visible, onClose }: { visible: boolean; onClose: (
             <Row mark={<Hexagon color={COLORS.tool} />} name="En curso" />
             <Row mark={<Hexagon color={COLORS.return} />} name="Terminada">desaparece a los 10 segundos</Row>
             <Row mark={<Hexagon color={COLORS.error} />} name="Falló" />
-            <Row name="Sin novedades">el agente lleva más de un minuto sin hacer nada; desde los 5 minutos, en rojo, puede estar bloqueado</Row>
+            <Row name="Sin novedades">el agente lleva más de un minuto sin hacer nada</Row>
             {TOOL_NAMES.map(([tool, text]) => <Row key={tool} mark={<Hexagon color={COLORS.textPrimary}>{MINI_SYMBOLS[tool]}</Hexagon>} name={tool}>{text}</Row>)}
             <Row mark={<Hexagon color={COLORS.textPrimary}>+N</Hexagon>} name="Más herramientas">haz clic en el agente para verlas</Row>
+          </Section>
+          <Section title="Bloqueos">
+            <Row mark={<Hexagon color={COLORS.error}>!</Hexagon>} name="Sin respuesta">un agente que no escribe ni usa herramientas, o un comando que no usa la CPU, durante los minutos que elijas</Row>
+            <Row name="No cuenta como bloqueo">esperar tu permiso, cargar el modelo local o que la GPU siga trabajando</Row>
+            <Row name="Intento 1 de 3">cuántas veces se relanzó; si termina bien, la cuenta vuelve a cero</Row>
+            <Row name="Cerrado tras 3 intentos">no se lanza más y Claude te explica qué pasó</Row>
+            <Row name="Relanzar automáticamente">se enciende o se apaga en el panel Bloqueos; lo delicado siempre espera tu decisión</Row>
+            <Row name="Relanzar una tarea">en la tabla de tareas: relanza al agente que la tiene o, si nadie la tiene, pide a Claude que la retome</Row>
           </Section>
           <Section title="Grupos de agentes">
             {Object.values(AGENT_ROLES).map(r => <Row key={r.label} mark={<Hexagon color={r.color} />} name={r.label} />)}

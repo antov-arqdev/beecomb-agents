@@ -1,6 +1,6 @@
 // Modified from Agent Flow 0.9.7 (Apache-2.0); see NOTICE.
 import { t } from '@/lib/i18n'
-import type { AgentResources } from '@/lib/bridge-types'
+import type { AgentResources, WatchItem } from '@/lib/bridge-types'
 import { useRef, useEffect, useState, useCallback } from 'react'
 import { Particle, Edge, DepthParticle, Z } from '@/lib/agent-types'
 import type { SimulationState } from '@/hooks/simulation/types'
@@ -51,6 +51,8 @@ interface CanvasProps {
   showCostOverlay?: boolean
   /** What each agent of this session uses, once measured */
   resources?: Record<string, AgentResources>
+  /** What is stuck or was relaunched in this session */
+  watch: readonly WatchItem[]
 }
 
 function ZoomButton({ label, onClick, children }: { label: string; onClick: () => void; children: string }) {
@@ -68,7 +70,7 @@ function ZoomButton({ label, onClick, children }: { label: string; onClick: () =
 export function AgentCanvas({
   simulationRef,
   selectedAgentId, hoveredAgentId, expandedAgentId, showStats, showHexGrid, zoomToFitTrigger, pauseAutoFit, inset,
-  onAgentClick, onAgentHover, onAgentDrag, onContextMenu, onToolCallClick, selectedToolCallId, onDiscoveryClick, selectedDiscoveryId, showCostOverlay, resources,
+  onAgentClick, onAgentHover, onAgentDrag, onContextMenu, onToolCallClick, selectedToolCallId, onDiscoveryClick, selectedDiscoveryId, showCostOverlay, resources, watch,
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mainCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -121,7 +123,7 @@ export function AgentCanvas({
     toolCalls: sim.toolCalls,
     particles: sim.particles, edges: sim.edges, discoveries: sim.discoveries,
     selectedAgentId, hoveredAgentId, expandedAgentId, showStats, showHexGrid,
-    showCostOverlay, resources, selectedToolCallId, selectedDiscoveryId,
+    showCostOverlay, resources, watch, selectedToolCallId, selectedDiscoveryId,
     simTime: sim.currentTime, pauseAutoFit, inset, dimensions,
     onAgentDrag, onAgentClick, onAgentHover, onContextMenu,
     onToolCallClick, onDiscoveryClick,
@@ -304,10 +306,10 @@ export function AgentCanvas({
       drawDiscoveryConnections(ctx, discoveries, agents)
       drawEdges(ctx, edges, agents, routes, activeEdgeIds, timeRef.current)
       drawAgentGroups(ctx, agents)
-      drawToolCalls(ctx, agents, toolCalls, timeRef.current, selectedToolCallId)
+      drawToolCalls(ctx, agents, toolCalls, timeRef.current, selectedToolCallId, drawPropsRef.current.watch)
       drawDiscoveries(ctx, discoveries, agents, selectedDiscoveryId)
-      drawAgents(ctx, agents, selectedAgentId, hoveredAgentId, showStats, timeRef.current, drawPropsRef.current.resources)
-      drawMiniTools(ctx, agents, toolCalls, toolLayoutRef.current, timeRef.current)
+      drawAgents(ctx, agents, selectedAgentId, hoveredAgentId, showStats, timeRef.current, drawPropsRef.current.resources, drawPropsRef.current.watch)
+      drawMiniTools(ctx, agents, toolCalls, toolLayoutRef.current, timeRef.current, drawPropsRef.current.watch)
       drawExpandedMessage(ctx, expandedAgentId ? agents.get(expandedAgentId) : undefined, toolLayoutRef.current.messageCentre, simTimeRef.current)
       if (showCostOverlay) drawCostLabels(ctx, agents, toolCalls)
       drawParticles(ctx, particles, edgeMap, agents, routes, timeRef.current)

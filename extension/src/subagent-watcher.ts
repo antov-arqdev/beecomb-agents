@@ -62,7 +62,7 @@ const LATE_LINES_MS = 3000
 /** An agent this long without writing, and with no tool running, is taken as
  *  finished: its notice may never come, e.g. if it was interrupted. It comes
  *  back if it writes again. */
-const SILENT_AGENT_MS = 10 * 60 * 1000
+const SILENT_AGENT_MS = 30 * 60 * 1000
 
 /** The agent of that name still at work, the latest one if several share it. */
 export function workingAgent(session: WatchedSession | undefined, name: string): { agentId: string; agentType?: string } | undefined {
@@ -225,6 +225,16 @@ export function moveSubagentWatchers(
   }
 }
 
+/** The line that Claude Code writes when the user interrupts an agent. */
+export function isInterruption(line: string): boolean {
+  if (!line.includes('[Request interrupted by user')) return false
+  try {
+    const { type, message } = JSON.parse(line) as { type?: string; message?: { content?: unknown } }
+    const blocks = typeof message?.content === 'string' ? [{ type: 'text', text: message.content }] : message?.content
+    return type === 'user' && Array.isArray(blocks) && blocks.some(b => b?.type === 'text' && String(b.text).startsWith('[Request interrupted by user'))
+  } catch { return false }
+}
+
 function startWatchingSubagentFile(
   delegate: SubagentWatcherDelegate,
   parser: TranscriptParser,
@@ -257,6 +267,7 @@ function startWatchingSubagentFile(
   // Pre-scan existing content for dedup IDs and determine if the subagent
   // is still active (has unmatched tool_use blocks = pending work).
   const pendingToolUseIds = new Set<string>()
+  const lineOfCall = new Map<string, string>()
   let model: unknown
   let effort: string | undefined
   try {
@@ -278,6 +289,7 @@ function startWatchingSubagentFile(
               if (block.type === 'tool_use' && block.id) {
                 state.seenToolUseIds.add(block.id)
                 pendingToolUseIds.add(block.id)
+                lineOfCall.set(block.id, line)
               } else if (block.type === 'tool_result' && block.tool_use_id) {
                 pendingToolUseIds.delete(block.tool_use_id)
               }
@@ -311,6 +323,11 @@ function startWatchingSubagentFile(
       session.modelDetectedAgents.delete(agentName) // an earlier agent may share the name
       parser.reportModel(agentName, model, effort, sessionId)
       if (session.usage?.has(agentName)) { delegate.emitContextUpdate(agentName, session, sessionId) }
+      // Calls that started before the file was found and are still running
+      for (const id of pendingToolUseIds) state.seenToolUseIds.delete(id)
+      for (const line of new Set([...pendingToolUseIds].map(id => lineOfCall.get(id)!))) {
+        parser.processTranscriptLine(line, agentName, state.pendingToolCalls, state.seenToolUseIds, sessionId)
+      }
     }
   } else {
     // No node, but what it used still counts
@@ -377,6 +394,11 @@ export function readSubagentNewLines(
 
   for (const line of result.lines) {
     parser.processTranscriptLine(line, state.agentName, state.pendingToolCalls, state.seenToolUseIds, sessionId)
+  }
+
+  // The user stopped it with Esc: no notice of its end will come
+  if (!state.completed && result.lines.some(isInterruption)) {
+    parser.emitSubagentFinished(state.agentName, ORCHESTRATOR_NAME, '', sessionId, state)
   }
 
   // Permission detection for subagent tools

@@ -5,7 +5,9 @@ import { COLORS } from '@/lib/colors'
 import { TOOL_DRAW } from '@/lib/canvas-constants'
 import { HONEYCOMB } from '@/lib/honeycomb'
 import { toolProgress, type ProgressTone } from '@/lib/tool-progress'
+import type { WatchItem } from '@/lib/bridge-types'
 import { alphaHex } from '@/lib/utils'
+import { watchOfAgent, watchOfCall } from '@/lib/watch'
 import { truncateText, drawHexagon } from './draw-misc'
 import { wrapText } from './draw-bubbles'
 
@@ -33,13 +35,15 @@ export const MINI_SYMBOLS: Record<string, string> = {
   WebFetch: '@', WebSearch: '@', 'Esperando al modelo': '…', 'Generando respuesta': '✎',
 }
 
-function toolColor(tool: ToolCallNode): string {
-  return tool.state === 'error' ? COLORS.error : tool.state === 'running' ? COLORS.tool : COLORS.return
+function toolColor(tool: ToolCallNode, watch?: WatchItem): string {
+  const isStuck = tool.state === 'running' && watch !== undefined && (watch.since !== undefined || watch.closing)
+  return tool.state === 'error' || isStuck ? COLORS.error : tool.state === 'running' ? COLORS.tool : COLORS.return
 }
 
 /** Collapsed calls: small nodes on their agent's line, plus how many more there are. */
 export function drawMiniTools(
   ctx: CanvasRenderingContext2D, agents: Map<string, Agent>, toolCalls: Map<string, ToolCallNode>, layout: ToolLayout, time: number,
+  watch: readonly WatchItem[] = [],
 ) {
   ctx.save()
   ctx.textAlign = 'center'
@@ -47,7 +51,7 @@ export function drawMiniTools(
   ctx.font = TOOL_DRAW.miniFont
   for (const tool of toolCalls.values()) {
     if (tool.view !== 'mini') continue
-    const color = toolColor(tool)
+    const color = toolColor(tool, watchOfCall(watch, tool))
     const pulse = tool.state === 'running' ? 1 + Math.sin(time * 5) * 0.12 : 1
     ctx.globalAlpha = tool.opacity * (agents.get(tool.agentId)?.opacity ?? 0)
     drawHexagon(ctx, tool.x, tool.y, TOOL_LAYOUT.miniRadius * pulse)
@@ -80,6 +84,7 @@ export function drawToolCalls(
   toolCalls: Map<string, ToolCallNode>,
   time: number,
   selectedToolCallId?: string | null,
+  watch: readonly WatchItem[] = [],
 ) {
   const now = Date.now()
   const launched = new Map([...agents.values()].flatMap(a => (a.launchedBy ? [[a.launchedBy, a] as [string | undefined, Agent]] : [])))
@@ -87,7 +92,9 @@ export function drawToolCalls(
     if (tool.view !== 'cell') continue
     const isRunning = tool.state === 'running'
     const isError = tool.state === 'error'
-    const color = toolColor(tool)
+    const child = launched.get(tool.toolUseId)
+    const known = child ? watchOfAgent(watch, child) : watchOfCall(watch, tool)
+    const color = toolColor(tool, known)
     const wallAlpha = isRunning ? 0.6 + Math.sin(time * 4) * 0.25 : isError ? 0.7 : 0.35
 
     ctx.save()
@@ -102,7 +109,7 @@ export function drawToolCalls(
     ctx.lineWidth = isRunning ? 1.8 : 1.2
     ctx.stroke()
 
-    const { title, lines, status } = toolProgress(tool, launched.get(tool.toolUseId), toolCalls.values(), now)
+    const { title, lines, status } = toolProgress(tool, child, toolCalls.values(), now, known)
     ctx.font = TOOL_DRAW.font
     const rows = [...lines, status].flatMap(({ text, tone, max = 1 }) => wrapCached(ctx, text, max).map(row => ({ row, tone })))
     const height = TOOL_DRAW.titleH + rows.length * TOOL_DRAW.lineH

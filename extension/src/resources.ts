@@ -122,7 +122,7 @@ export function readSessionPids(): Map<string, number> {
   return pids
 }
 
-async function readLoadedModels(): Promise<LoadedModel[]> {
+export async function readLoadedModels(): Promise<LoadedModel[]> {
   const port = /:(\d+)\/?$/.exec(process.env.OLLAMA_HOST ?? '')?.[1] ?? '11434'
   try {
     const response = await fetch(`http://127.0.0.1:${port}/api/ps`, { signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS) })
@@ -133,6 +133,13 @@ async function readLoadedModels(): Promise<LoadedModel[]> {
 
 export async function listProcesses(): Promise<Process[]> {
   return process.platform === 'win32' ? [] : parseProcesses(await run('/bin/ps', ['-axww', '-o', 'pid=,ppid=,%cpu=,rss=,args=']))
+}
+
+/** Percent, where the machine tells */
+export async function readGpu(): Promise<number | undefined> {
+  if (process.platform !== 'darwin') return undefined
+  const use = /"Device Utilization %"=(\d+)/.exec(await run('/usr/sbin/ioreg', ['-r', '-d', '1', '-c', 'IOAccelerator']))?.[1]
+  return use === undefined ? undefined : Number(use)
 }
 
 export class ResourceMonitor {
@@ -187,17 +194,16 @@ export class ResourceMonitor {
     const [processes, vmStat, gpu, models, temperatures] = await Promise.all([
       listProcesses(),
       isMac ? run('/usr/bin/vm_stat', []) : '',
-      isMac ? run('/usr/sbin/ioreg', ['-r', '-d', '1', '-c', 'IOAccelerator']) : '',
+      readGpu(),
       readLoadedModels(),
       isMac ? this.temperatures() : undefined,
     ])
-    const gpuUse = /"Device Utilization %"=(\d+)/.exec(gpu)?.[1]
     return {
       machine: {
         cpu: this.machineCpu(),
         memBytes: parseVmStat(vmStat) ?? os.totalmem() - os.freemem(),
         memTotalBytes: os.totalmem(),
-        ...(gpuUse !== undefined ? { gpu: Number(gpuUse) } : {}),
+        ...(gpu !== undefined ? { gpu } : {}),
         ...(temperatures ? { temperatures } : {}),
       },
       sessions: attribute(processes, readSessionPids(), [...this.commands.values()], [...this.locals.values()], models, os.cpus().length),

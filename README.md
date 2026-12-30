@@ -18,9 +18,29 @@ Beecomb Agents es una extensión de VS Code, y también una página local en el 
 - **Equipo:** CPU, RAM, GPU y temperaturas, con la evolución de los últimos 10 minutos.
 - **Avance de cada agente:** qué hace ahora, cuánto lleva, y un aviso si pasa mucho tiempo sin novedades.
 - **Relanzar:** si un agente o un comando se bloquea, haz clic en él y pulsa **Relanzar**. Se cierra y la sesión de Claude que lo creó lo lanza de nuevo, hasta 3 veces.
+- **Bloqueos:** detecta lo que deja de avanzar, lo marca en rojo y lo relanza solo. El botón **Bloqueos** tiene el interruptor para apagarlo y el tiempo de espera.
 - **Mensajes, timeline y tareas:** lo que hace cada agente y el avance de tu `TASKS.md`.
 - **En español o en inglés.** El selector **ES | EN** cambia toda la interfaz.
 - **Costo de toda la sesión.** Si pagas suscripción, es el equivalente por API, no un cobro.
+
+## Bloqueos y relanzamientos
+
+Algo está bloqueado si pasa 5 minutos (o 2, o 10) sin actividad:
+
+| Qué | Sin actividad significa |
+|---|---|
+| Comando | Sus procesos no usan la CPU |
+| Modelo local | No hay novedades suyas y la GPU no trabaja |
+| Agente de Claude | No escribe ni tiene una herramienta en marcha |
+
+No cuenta esperar un permiso ni cargar el modelo. Con el relanzamiento automático encendido, que es como viene, se cierra lo bloqueado y se pide a su sesión que lo lance de nuevo. Un agente que solo piensa tiene el doble de tiempo.
+
+- **Tres intentos.** Si vuelve a bloquearse, se cierra y Claude explica qué pasó. Si termina bien, la cuenta vuelve a cero.
+- **Lo delicado no se repite solo:** `git push`, despliegues, migraciones, borrados o envíos. Se reconoce por el texto del comando, así que un script con otro nombre puede pasar inadvertido.
+- **Tampoco** lo que ya estaba bloqueado al abrir el panel, ni más de 6 veces por hora en una sesión.
+- **Tareas:** la tabla muestra qué agente tiene cada tarea si su encargo menciona el id (por ejemplo, `T012`). **Relanzar** actúa sobre ese agente o, si nadie la tiene, pide a Claude que la retome.
+
+**Límites:** una herramienta que no sea un comando y se quede colgada no se detecta, porque se ve igual que una que espera permiso. Un comando que solo espera a la red puede parecer bloqueado.
 
 ## Requisitos
 
@@ -99,7 +119,7 @@ Cuando Claude lance `opencode run`, el modelo local aparecerá unido a su sesió
 - Los datos se leen y se muestran en tu equipo, con servidores que solo escuchan en `127.0.0.1`.
 - **Añade hooks a `~/.claude/settings.json`** la primera vez que abres el panel. Envían los eventos de Claude Code a Beecomb Agents, dentro de tu equipo, y entregan a la sesión el aviso cuando pulsas **Relanzar**.
 - La página muestra tus mensajes y comandos sin pedir contraseña: mientras está abierta, otros programas de tu equipo podrían leerla.
-- **Relanzar cierra procesos**, solo los de la sesión elegida y solo cuando lo confirmas. Otras páginas web no pueden pedirlo.
+- **Relanzar cierra procesos**, solo los de tus sesiones de Claude Code: cuando lo confirmas o, si el relanzamiento automático está encendido, cuando se bloquean. Otras páginas web no pueden pedirlo.
 
 ## Desarrollo
 

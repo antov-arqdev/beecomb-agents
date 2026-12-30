@@ -106,5 +106,12 @@ export class TaskFileMonitor {
     } catch { return null }
   }
 
+  /** The task with that id, with the file it is in. */
+  find(id: string): { task: ProjectTask; file: string } | undefined {
+    const known = this.current()
+    const task = known?.tasks.find(t => t.id === id)
+    return known && task ? { task, file: known.file } : undefined
+  }
+
   dispose(): void { clearInterval(this.timer) }
 }

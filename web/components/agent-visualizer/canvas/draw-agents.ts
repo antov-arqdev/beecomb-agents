@@ -1,7 +1,8 @@
 // Modified from Agent Flow 0.9.7 (Apache-2.0); see NOTICE.
 import { plural, t } from '@/lib/i18n'
 import { resourcesLine } from '@/lib/resources'
-import type { AgentResources } from '@/lib/bridge-types'
+import type { AgentResources, WatchItem } from '@/lib/bridge-types'
+import { attemptText, watchLine, watchOfAgent } from '@/lib/watch'
 import { Agent, NODE, ANIM } from '@/lib/agent-types'
 import { COLORS, getStateColor } from '@/lib/colors'
 import {
@@ -213,10 +214,13 @@ function drawWaitingRipples(ctx: CanvasRenderingContext2D, agent: Agent, r: numb
 }
 
 /** Name, model, effort, context and cost, on a plate that keeps the lines behind readable. */
-function drawAgentLabel(ctx: CanvasRenderingContext2D, agent: Agent, r: number, isHovered: boolean, usage?: string) {
+function drawAgentLabel(ctx: CanvasRenderingContext2D, agent: Agent, r: number, isHovered: boolean, usage?: string, watch?: WatchItem) {
   const filled = agent.tokensUsed / agent.tokensMax
   const percent = `${Math.round(filled * 100)}%`
+  const known = watch && watchLine(watch, Date.now())
+  const alert = known && [known.text, known.isStuck ? attemptText(watch) : undefined].filter(Boolean).join(' · ')
   const details = [
+    alert,
     ...agentModelLines(agent),
     `${t('Contexto')}: ${formatTokensShort(agent.tokensUsed)} / ${formatTokensShort(agent.tokensMax)} (${percent})`,
     usage,
@@ -240,9 +244,9 @@ function drawAgentLabel(ctx: CanvasRenderingContext2D, agent: Agent, r: number, 
   ctx.font = AGENT_DRAW.titleFont
   ctx.fillText(truncateText(ctx, agentTitle(agent), maxWidth), agent.x, top)
 
-  ctx.fillStyle = isHovered ? COLORS.textPrimary : COLORS.textDim
   ctx.font = AGENT_DRAW.detailFont
   details.forEach((line, i) => {
+    ctx.fillStyle = i === 0 && alert ? (known.isStuck ? COLORS.error : COLORS.tool) : isHovered ? COLORS.textPrimary : COLORS.textDim
     ctx.fillText(truncateText(ctx, line, maxWidth), agent.x, top + AGENT_DRAW.modelLineYOffset + i * AGENT_DRAW.modelLineHeight)
   })
 
@@ -280,9 +284,12 @@ export function drawAgents(
   showStats: boolean,
   time: number,
   resources?: Record<string, AgentResources>,
+  watch: readonly WatchItem[] = [],
 ) {
   for (const [id, agent] of agents) {
-    const color = getStateColor(agent.state)
+    const known = watchOfAgent(watch, agent)
+    const isStuck = known !== undefined && (known.since !== undefined || known.closing === true)
+    const color = isStuck ? COLORS.error : getStateColor(agent.state)
     const isHovered = id === hoveredAgentId
     const isSelected = id === selectedAgentId
 
@@ -295,7 +302,7 @@ export function drawAgents(
 
     const cell = cellCentre(agent)
     drawHexagon(ctx, cell.x, cell.y, HONEYCOMB.radius)
-    ctx.fillStyle = color + (isHovered || isSelected ? '1c' : '10')
+    ctx.fillStyle = color + (isStuck ? '50' : isHovered || isSelected ? '1c' : '10')
     ctx.fill()
 
     drawDepthShadow(ctx, agent, r)
@@ -307,12 +314,12 @@ export function drawAgents(
       drawWaitingRipples(ctx, agent, r, color, time)
     }
 
-    drawAgentLabel(ctx, agent, r, isHovered, resourcesLine(agent, resources?.[id], resources !== undefined))
+    drawAgentLabel(ctx, agent, r, isHovered, resourcesLine(agent, resources?.[id], resources !== undefined), known)
 
     // Walls last, so the text plate never covers them
     drawHexagon(ctx, cell.x, cell.y, HONEYCOMB.radius)
     ctx.strokeStyle = color
-    ctx.lineWidth = isSelected ? 2.5 : 1.5
+    ctx.lineWidth = isStuck ? 4 : isSelected ? 2.5 : 1.5
     ctx.stroke()
 
     if (showStats && agent.state !== 'complete') {

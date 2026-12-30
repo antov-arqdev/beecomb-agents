@@ -12,4 +12,6 @@ First version of Beecomb Agents, based on Agent Flow 0.9.7.
 - Finished agents and tools leave after 10 seconds; the cost counts the whole session
 - The whole interface in Spanish or English
 - Relaunch a stuck agent or command from the panel
+- Finds what got stuck and relaunches it by itself, up to 3 times; a switch turns it off
+- Shows which agent has each project task, and relaunches it
 - Removed from Agent Flow: its usage telemetry, demo scenarios and Next.js development server

@@ -6,7 +6,8 @@
 import * as http from 'http'
 import { exec, execFile } from 'child_process'
 
-import { createRelay, type Relay } from '../../scripts/relay'
+import { createRelay } from '../../scripts/relay'
+import type { RelaunchTarget } from '../../extension/src/protocol'
 import { PAGE_TOKEN, serveStatic } from './static'
 import { isLoopbackHost, isOwnPageRequest } from '../../extension/src/request-guard'
 
@@ -36,7 +37,10 @@ export async function startServer(options: ServerOptions) {
     }
 
     if (req.method === 'POST' && req.url === '/relaunch') {
-      return handleRelaunch(req, res, relay)
+      return handleOrder(req, res, ({ sessionId, agent, toolUseId, taskId }) => relay.relaunch({ sessionId, agent, toolUseId, taskId } as RelaunchTarget))
+    }
+    if (req.method === 'POST' && req.url === '/watch') {
+      return handleOrder(req, res, settings => relay.setWatch(settings))
     }
 
     // Static files (UI)
@@ -75,8 +79,8 @@ export async function startServer(options: ServerOptions) {
 
 const MAX_ORDER_BYTES = 10_000
 
-/** The page asks to relaunch something that got stuck. */
-function handleRelaunch(req: http.IncomingMessage, res: http.ServerResponse, relay: Relay) {
+/** An order from the page: relaunch something, or change how that works. */
+function handleOrder(req: http.IncomingMessage, res: http.ServerResponse, carryOut: (order: Record<string, unknown>) => unknown) {
   const answer = (status: number, body: unknown) => {
     res.writeHead(status, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(body))
@@ -89,9 +93,10 @@ function handleRelaunch(req: http.IncomingMessage, res: http.ServerResponse, rel
     if (body.length > MAX_ORDER_BYTES) req.destroy()
   })
   req.on('end', async () => {
-    let target
-    try { target = JSON.parse(body) } catch { return answer(400, {}) }
-    answer(200, await relay.relaunch({ sessionId: target?.sessionId, agent: target?.agent, toolUseId: target?.toolUseId }))
+    let order
+    try { order = JSON.parse(body) } catch { /* told below */ }
+    const result = order && typeof order === 'object' ? await carryOut(order) : undefined
+    answer(result ? 200 : 400, result ?? {})
   })
 }
 

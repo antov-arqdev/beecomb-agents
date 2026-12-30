@@ -34,6 +34,7 @@ function setup() {
       { sessionId: 's1', agent: 'revisa', toolUseId: 't1', command: 'make verify' },
       { sessionId: 's1', agent: 'orchestrator', toolUseId: 't2', command: 'make' },
     ],
+    task: id => (id === 'T012' ? { task: { id, text: 'Validador', status: 'in_progress' }, file: 'docs/TASKS.md' } : undefined),
   }, dir, { processes: async () => machine, sessionPids: () => new Map([['s1', 10]]), kill: pid => { killed.push(pid) } })
   const read = (name: string) => fs.readFileSync(path.join(dir, name), 'utf8')
   const listen = () => { fs.mkdirSync(path.join(dir, 's1'), { recursive: true }); fs.writeFileSync(path.join(dir, 's1', 'listener'), String(process.pid)) }
@@ -62,6 +63,16 @@ test('an agent is only stopped if its session can be told', async () => {
   assert.deepEqual(killed, [11, 12, 13])
   assert.equal(read('stopped/a1'), '')
   assert.match(read('s1/message'), /"revisa" \(type dt-qa, id a1\)/)
+})
+
+test('a task that nobody has is handed to its session', async () => {
+  const { relauncher, read, listen } = setup()
+  const ask = (taskId: string) => relauncher.relaunch({ sessionId: 's1', agent: '', taskId })
+  assert.equal((await ask('T012')).ok, false)
+  listen()
+  assert.equal((await ask('T999')).ok, false)
+  assert.equal((await ask('T012')).attempt, 1)
+  assert.match(read('s1/message'), /"T012: Validador" of docs\/TASKS\.md/)
 })
 
 test('rejects ids that are not ids and things that already ended', async () => {

@@ -9,7 +9,7 @@
 
 export type { AgentEvent, SessionInfo, ConnectionStatus } from './bridge-types'
 import { isLanguage, setLanguage, type Language } from '@/lib/i18n'
-import type { AgentEvent, SessionInfo, ConnectionStatus, ProjectTasks, RelaunchResult, RelaunchTarget, ResourceSample } from './bridge-types'
+import type { AgentEvent, SessionInfo, ConnectionStatus, ProjectTasks, RelaunchResult, RelaunchTarget, WatchSettings, WatchState, ResourceSample } from './bridge-types'
 
 type InitCallback = () => void
 type EventCallback = (event: AgentEvent) => void
@@ -29,6 +29,7 @@ class VSCodeBridge {
   private sessionListeners: SessionCallback[] = []
   private resourceListeners: Array<(sample: ResourceSample) => void> = []
   private relaunchListeners: Array<(result: RelaunchResult) => void> = []
+  private watchListeners: Array<(watch: WatchState) => void> = []
   private projectTaskListeners: Array<(tasks: ProjectTasks | null) => void> = []
 
   constructor() {
@@ -62,6 +63,10 @@ class VSCodeBridge {
 
       case 'project-tasks':
         for (const cb of this.projectTaskListeners) cb(data.tasks)
+        break
+
+      case 'watch':
+        for (const cb of this.watchListeners) cb(data.watch)
         break
 
       case 'relaunch-result':
@@ -150,6 +155,10 @@ class VSCodeBridge {
     return this.subscribe(this.projectTaskListeners, callback)
   }
 
+  onWatch(callback: (watch: WatchState) => void): () => void {
+    return this.subscribe(this.watchListeners, callback)
+  }
+
   onStatus(callback: StatusCallback): () => void {
     return this.subscribe(this.statusListeners, callback)
   }
@@ -178,7 +187,7 @@ class VSCodeBridge {
     if (!this._isVSCode) return this.relaunchOverHttp(target)
     return new Promise(resolve => {
       const stop = this.subscribe(this.relaunchListeners, result => {
-        if (result.sessionId !== target.sessionId || result.agent !== target.agent || result.toolUseId !== target.toolUseId) return
+        if (result.sessionId !== target.sessionId || result.agent !== target.agent || result.toolUseId !== target.toolUseId || result.taskId !== target.taskId) return
         stop()
         resolve(result)
       })
@@ -188,13 +197,21 @@ class VSCodeBridge {
 
   private async relaunchOverHttp(target: RelaunchTarget): Promise<RelaunchResult> {
     try {
-      const token = document.querySelector<HTMLMetaElement>('meta[name="beecomb-token"]')?.content ?? ''
-      const response = await fetch('/relaunch', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Beecomb-Token': token }, body: JSON.stringify(target),
-      })
+      const response = await this.order('relaunch', target)
       if (response.ok) return await response.json() as RelaunchResult
     } catch { /* told below */ }
     return { ...target, ok: false, message: 'Beecomb Agents no respondió. Recarga la página y repite.' }
+  }
+
+  /** Choose when something is stuck and whether it is relaunched by itself. */
+  setWatch(settings: WatchSettings): void {
+    if (this._isVSCode) this.postToExtension({ type: 'set-watch', settings })
+    else void this.order('watch', settings).catch(() => { /* the switch stays as it was */ })
+  }
+
+  private order(name: 'relaunch' | 'watch', body: unknown): Promise<Response> {
+    const token = document.querySelector<HTMLMetaElement>('meta[name="beecomb-token"]')?.content ?? ''
+    return fetch(`/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Beecomb-Token': token }, body: JSON.stringify(body) })
   }
 
   private postToExtension(message: Record<string, unknown>): void {

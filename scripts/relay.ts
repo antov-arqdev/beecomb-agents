@@ -10,7 +10,7 @@ import * as path from 'path'
 import * as os from 'os'
 
 import { HookServer } from '../extension/src/hook-server'
-import { AgentEvent, RelaunchResult, RelaunchTarget, SessionInfo, WatchedSession } from '../extension/src/protocol'
+import { AgentEvent, RelaunchResult, RelaunchTarget, SessionInfo, WatchedSession, WatchSettings } from '../extension/src/protocol'
 import { TranscriptParser } from '../extension/src/transcript-parser'
 import { contextPayload } from '../extension/src/usage'
 import { tasksPayload } from '../extension/src/task-list'
@@ -27,7 +27,8 @@ import {
   SESSION_ID_DISPLAY, SYSTEM_PROMPT_BASE_TOKENS, ORCHESTRATOR_NAME,
   HOOK_SERVER_NOT_STARTED, WORKSPACE_HASH_LENGTH,
 } from '../extension/src/constants'
-import { Relauncher } from '../extension/src/relaunch'
+import { Relauncher, type RelaunchSources } from '../extension/src/relaunch'
+import { StuckMonitor } from '../extension/src/stuck-monitor'
 import { setLogLevel } from '../extension/src/logger'
 
 const MAX_EVENT_BUFFER = 5000
@@ -68,16 +69,20 @@ const resources = new ResourceMonitor(
   () => sseClients.size > 0,
 )
 
-const relauncher = new Relauncher({
+let taskFile: TaskFileMonitor | undefined
+
+const relaunchSources: RelaunchSources = {
   agent: (sessionId, name) => workingAgent(sessions.get(sessionId), name),
   commands: () => resources.runningCommands(),
-})
-
-let taskFile: TaskFileMonitor | undefined
+  task: id => taskFile?.find(id),
+}
+const relauncher = new Relauncher(relaunchSources)
+const stuck = new StuckMonitor(relaunchSources, relauncher, watch => broadcast(JSON.stringify({ type: 'watch', watch })))
 
 function broadcastEvent(event: AgentEvent) {
   event = { ...event, at: event.at ?? Date.now() }
   resources.observe(event)
+  stuck.observe(event)
   const sid = event.sessionId?.slice(0, SESSION_ID_DISPLAY) || '?'
   log(`[event] ${event.type} (session ${sid})`)
 
@@ -366,6 +371,8 @@ export interface Relay {
   handleSSE: (req: http.IncomingMessage, res: http.ServerResponse) => void
   /** Relaunch what the user says got stuck */
   relaunch: (target: RelaunchTarget) => Promise<RelaunchResult>
+  /** When something is stuck and what to do then; undefined if it is not valid */
+  setWatch: (settings: Partial<WatchSettings>) => WatchSettings | undefined
   /** Clean up all resources */
   dispose: () => void
 }
@@ -442,6 +449,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
 
     writeDiscoveryFile(hookPort, workspace)
     resources.start()
+    stuck.start()
     taskFile = new TaskFileMonitor(
       workspace,
       tasks => broadcast(JSON.stringify({ type: 'project-tasks', tasks })),
@@ -534,6 +542,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
     },
 
     relaunch: target => relauncher.relaunch(target),
+    setWatch: settings => stuck.configure(settings),
 
     dispose() {
       // Defense in depth — server.ts already guards cleanup(), but direct
@@ -544,6 +553,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
         removeDiscoveryFile()
         hookServer?.dispose()
         resources.dispose()
+        stuck.dispose()
         taskFile?.dispose()
         if (scanInterval) clearInterval(scanInterval)
         projectDirWatcher?.close()

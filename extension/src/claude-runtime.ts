@@ -26,7 +26,8 @@ import {
 } from './discovery'
 import { createLogger } from './logger'
 import { ResourceMonitor } from './resources'
-import { Relauncher } from './relaunch'
+import { Relauncher, type RelaunchSources } from './relaunch'
+import { StuckMonitor } from './stuck-monitor'
 import { TaskFileMonitor } from './task-file'
 import { wireWatcherToPanel } from './session-runtime'
 import type { AgentRuntime } from './session-runtime'
@@ -75,18 +76,27 @@ export async function startClaudeRuntime(
     sample => VisualizerPanel.getCurrent()?.postMessage({ type: 'resources', resources: sample }),
     () => VisualizerPanel.getCurrent()?.isReady ?? false,
   )
-  const observing = watcher.onEvent(event => resources.observe(event))
-  resources.start()
-  const relauncher = new Relauncher({ agent: (id, name) => watcher.workingAgent(id, name), commands: () => resources.runningCommands() })
   const taskFile = workspace ? new TaskFileMonitor(
     workspace,
     tasks => VisualizerPanel.getCurrent()?.postMessage({ type: 'project-tasks', tasks }),
     () => VisualizerPanel.getCurrent()?.isReady ?? false,
   ) : undefined
   taskFile?.start()
+  const relaunchSources: RelaunchSources = {
+    agent: (id, name) => watcher.workingAgent(id, name),
+    commands: () => resources.runningCommands(),
+    task: id => taskFile?.find(id),
+  }
+  const relauncher = new Relauncher(relaunchSources)
+  const stuck = new StuckMonitor(relaunchSources, relauncher, watch => VisualizerPanel.getCurrent()?.postMessage({ type: 'watch', watch }))
+  const observing = watcher.onEvent(event => { resources.observe(event); stuck.observe(event) })
+  resources.start()
+  stuck.start()
   if (hookPort !== HOOK_SERVER_NOT_STARTED) {
     hookServer.onEvent((event) => {
       resources.observe(event)
+      // The other events of a session come from its transcript, under other names
+      if (event.payload.external || !event.sessionId || !watcher.isSessionActive(event.sessionId)) stuck.observe(event)
       const current = VisualizerPanel.getCurrent()
       const panel = current?.isReady ? current : undefined
       // A delegated local run can outlast the transcript's inactivity timeout
@@ -129,6 +139,7 @@ export async function startClaudeRuntime(
     // means hooks survive VS Code restarts without reconfiguration.
     if (workspace) { removeDiscoveryFile(workspace) }
     resources.dispose()
+    stuck.dispose()
     taskFile?.dispose()
     observing.dispose()
     wiring.dispose()
@@ -149,5 +160,5 @@ export async function startClaudeRuntime(
     },
   }
 
-  return { mode: 'claude', watcher, extraSessions, connectionStatus, relaunch: target => relauncher.relaunch(target), dispose }
+  return { mode: 'claude', watcher, extraSessions, connectionStatus, relaunch: target => relauncher.relaunch(target), setWatch: settings => { stuck.configure(settings) }, dispose }
 }

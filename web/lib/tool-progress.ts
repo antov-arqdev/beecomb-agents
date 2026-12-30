@@ -1,12 +1,13 @@
 // Part of Beecomb Agents (Apache-2.0); see NOTICE.
 /** What a tool call's cell says about it: what it does, for how long and whether it moves on. */
 import type { Agent, ToolCallNode } from './agent-types'
+import type { WatchItem } from './bridge-types'
 import { plural, t } from './i18n'
 import { formatTokensShort } from './utils'
+import { attemptText, watchLine } from './watch'
 
-/** Without news for this long it is worth saying, and then worth a look */
+/** Without news for this long it is worth saying. Whether it is stuck comes in `watch` */
 export const QUIET_MS = 60_000
-export const STUCK_MS = 5 * 60_000
 
 export type ProgressTone = 'text' | 'dim' | 'running' | 'done' | 'warning' | 'error'
 export interface ProgressLine { text: string; tone: ProgressTone; /** Lines it may take */ max?: number }
@@ -56,13 +57,14 @@ function currentStep(agent: Agent, calls: Iterable<ToolCallNode>): string {
 function quiet(agent: Agent, now: number): ProgressLine | undefined {
   const idle = agent.lastActiveAt === undefined ? 0 : now - agent.lastActiveAt
   if (idle < QUIET_MS) return undefined
-  return idle < STUCK_MS
-    ? { text: t('Sin novedades hace {time}', { time: formatElapsed(idle) }), tone: 'warning' }
-    : { text: t('¿Bloqueado? {time} parado', { time: formatElapsed(idle) }), tone: 'error' }
+  return { text: t('Sin novedades hace {time}', { time: formatElapsed(idle) }), tone: 'warning' }
 }
 
-/** `child` is the agent that the call launched, while it is on view. */
-export function toolProgress(tool: ToolCallNode, child: Agent | undefined, calls: Iterable<ToolCallNode>, now: number): ToolProgress {
+/** `child` is the agent that the call launched, while it is on view; `watch`, what is known of either if it got stuck. */
+export function toolProgress(tool: ToolCallNode, child: Agent | undefined, calls: Iterable<ToolCallNode>, now: number, watch?: WatchItem): ToolProgress {
+  const known = watch && tool.state === 'running' ? watchLine(watch, now) : undefined
+  const stuck: ProgressLine | undefined = known?.isStuck ? { text: known.text, tone: 'error' } : undefined
+  const attempt: ProgressLine[] = watch?.attempt && attemptText(watch) ? [{ text: attemptText(watch)!, tone: 'warning' }] : []
   const what: ProgressLine = { text: tool.args || '', tone: 'text', max: 2 }
   // A local model is launched with a command
   if (isAgentCall(tool) || child) {
@@ -76,8 +78,9 @@ export function toolProgress(tool: ToolCallNode, child: Agent | undefined, calls
         what,
         { text: currentStep(child, calls), tone: 'running', max: 2 },
         { text: `${plural(child.toolCalls, 'acción', 'acciones')} · ${formatTokensShort(child.tokensUsed)} tokens`, tone: 'dim' },
+        ...attempt,
       ],
-      status: waiting ? { text: t('Espera tu permiso'), tone: 'warning' } : quiet(child, now) ?? status(tool, now),
+      status: stuck ?? (waiting ? { text: t('Espera tu permiso'), tone: 'warning' } : quiet(child, now) ?? status(tool, now)),
     }
   }
   const lines = [what]
@@ -86,5 +89,5 @@ export function toolProgress(tool: ToolCallNode, child: Agent | undefined, calls
   if (tool.state === 'error') lines.push({ text: tool.errorMessage || tool.result || '', tone: 'error', max: 2 })
   // The end of an output is what tells how it went
   else if (tool.toolName === 'Bash' && tool.result) lines.push({ text: tool.result.trim().split('\n').at(-1) ?? '', tone: 'dim' })
-  return { title: t(tool.toolName), lines: lines.filter(l => l.text), status: status(tool, now) }
+  return { title: t(tool.toolName), lines: [...lines.filter(l => l.text), ...attempt], status: stuck ?? status(tool, now) }
 }

@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { vscodeBridge, type ConnectionStatus, type AgentEvent, type SessionInfo } from '@/lib/vscode-bridge'
 import { SimulationEvent } from '@/lib/agent-types'
-import type { ProjectTasks, RelaunchResult, RelaunchTarget, ResourceSample } from '@/lib/bridge-types'
+import type { ProjectTasks, RelaunchResult, RelaunchTarget, WatchSettings, WatchState, ResourceSample } from '@/lib/bridge-types'
 import { addReading, type MachineReading } from '@/lib/machine-history'
 
 interface BridgeHookResult {
@@ -24,6 +24,9 @@ interface BridgeHookResult {
   bridgeOpenFile: (filePath: string, line?: number) => void
   /** Close something that got stuck and have its session launch it again */
   relaunch: (target: RelaunchTarget) => Promise<RelaunchResult>
+  /** What is stuck, once it is known */
+  watch: WatchState | null
+  setWatch: (settings: WatchSettings) => void
   /** Known sessions from the extension */
   sessions: SessionInfo[]
   /** Currently selected session ID */
@@ -59,6 +62,7 @@ export function useVSCodeBridge(): BridgeHookResult {
   const [disable1MContext, setDisable1MContext] = useState(false)
   const [resources, setResources] = useState<ResourceSample | null>(null)
   const [machineHistory, setMachineHistory] = useState<MachineReading[]>([])
+  const [watch, setWatchState] = useState<WatchState | null>(null)
   const [projectTasks, setProjectTasks] = useState<ProjectTasks | null>(null)
   const pendingEventsRef = useRef<SimulationEvent[]>([])
   const [, setEventVersion] = useState(0) // trigger re-render on new events
@@ -182,6 +186,8 @@ export function useVSCodeBridge(): BridgeHookResult {
     const unsubProjectTasks = bridge.onProjectTasks(tasks =>
       setProjectTasks(prev => (JSON.stringify(prev) === JSON.stringify(tasks) ? prev : tasks)))
 
+    const unsubWatch = bridge.onWatch(next => setWatchState(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)))
+
     const unsubConfig = bridge.onConfig((config) => {
       if (config.disable1MContext !== undefined) { setDisable1MContext(config.disable1MContext) }
     })
@@ -267,6 +273,7 @@ export function useVSCodeBridge(): BridgeHookResult {
       unsubConfig()
       unsubResources()
       unsubProjectTasks()
+      unsubWatch()
       unsubSession()
     }
   }, [])
@@ -335,8 +342,12 @@ export function useVSCodeBridge(): BridgeHookResult {
     vscodeBridge?.relaunch(target) ?? Promise.resolve({ ...target, ok: false, message: 'Sin conexión.' })
   ), [])
 
+  const setWatch = useCallback((settings: WatchSettings) => { vscodeBridge?.setWatch(settings) }, [])
+
   return {
     relaunch,
+    watch,
+    setWatch,
     resources,
     machineHistory,
     projectTasks,

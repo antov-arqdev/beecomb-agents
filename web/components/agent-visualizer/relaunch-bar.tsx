@@ -5,6 +5,7 @@ import { Z } from '@/lib/agent-types'
 import type { RelaunchResult } from '@/lib/bridge-types'
 import { COLORS } from '@/lib/colors'
 import type { Relaunchable } from '@/lib/relaunch'
+import { attemptText, whatNext } from '@/lib/watch'
 import { stopPropagationHandlers } from './shared-ui'
 
 const ANSWER_MS = 10_000
@@ -21,6 +22,8 @@ function BarButton({ color, onClick, children }: { color: string; onClick: () =>
 
 interface RelaunchBarProps {
   item: Relaunchable | undefined
+  /** What gets stuck is relaunched by itself */
+  isAuto: boolean
   bottom: number
   left: number
   right: number
@@ -28,7 +31,7 @@ interface RelaunchBarProps {
 }
 
 /** How the agent or command in focus goes, and the button to relaunch it. */
-export function RelaunchBar({ item, bottom, left, right, onRelaunch }: RelaunchBarProps) {
+export function RelaunchBar({ item, isAuto, bottom, left, right, onRelaunch }: RelaunchBarProps) {
   const key = item && `${item.target.agent}|${item.target.toolUseId ?? ''}`
   const [asking, setAsking] = useState<string>()
   const [answer, setAnswer] = useState<{ ok: boolean; message: string; attempt?: number }>()
@@ -61,7 +64,9 @@ export function RelaunchBar({ item, bottom, left, right, onRelaunch }: RelaunchB
             ) : (
               <>
                 <span style={{ color: TONE[item.status.tone] }}>{item.status.text}</span>
+                {item.watch && attemptText(item.watch) && <span style={{ color: COLORS.tool }}>{attemptText(item.watch)}</span>}
                 <BarButton color={COLORS.tool} onClick={() => setAsking(key)}>{t('↻ Relanzar')}</BarButton>
+                {item.watch && whatNext(item.watch, isAuto) && <span className="basis-full" style={{ color: COLORS.textDim }}>{whatNext(item.watch, isAuto)}</span>}
               </>
             )}
           </>

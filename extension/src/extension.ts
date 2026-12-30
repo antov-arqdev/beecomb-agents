@@ -218,6 +218,10 @@ function wirePanel(panel: VisualizerPanel): void {
           .then(result => panel.postMessage({ type: 'relaunch-result', result }))
         break
 
+      case 'set-watch':
+        runtimes.find(r => r.setWatch)?.setWatch?.(message.settings)
+        break
+
       case 'open-file':
         handleOpenFile(message.filePath, message.line)
         break

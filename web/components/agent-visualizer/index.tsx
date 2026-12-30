@@ -17,6 +17,8 @@ import { TaskPanel } from "./task-panel"
 import { MachineMeter } from "./machine-meter"
 import { meterLayout } from "@/lib/meter-layout"
 import { useViewWidth } from "@/hooks/use-view-width"
+import { StuckPanel } from './stuck-panel'
+import type { RelaunchTarget, WatchItem } from '@/lib/bridge-types'
 import { LegendPanel } from "./legend-panel"
 import { BOTTOM_PANEL } from "./bottom-panel"
 import { OpenFileProvider } from "./tool-content-renderer"
@@ -46,6 +48,8 @@ const MESSAGES_TOP = 48
 const SECOND_ROW_HEIGHT = 26
 /** Under this the buttons of the top bar take two rows */
 const TOP_BAR_WIDTH = 1060
+
+const NOTHING_WATCHED: WatchItem[] = []
 
 export function AgentVisualizer() {
   const bridge = useVSCodeBridge()
@@ -103,6 +107,7 @@ export function AgentVisualizer() {
   }, [showMessages, bridge.selectedSessionId, feed.length])
   const [showMachine, setShowMachine] = useState(true)
   const [showLegend, setShowLegend] = useState(false)
+  const [showStuck, setShowStuck] = useState(false)
 
   // The task list goes along with the timeline, and can also be opened alone
   const toggleTimeline = useCallback(() => {
@@ -113,10 +118,11 @@ export function AgentVisualizer() {
   const toggleMessages = useCallback(() => setShowMessages(prev => !prev), [])
 
   // Mutually exclusive panel toggling — opening one closes the others
-  const toggleExclusivePanel = useCallback((panel: 'files' | 'cost' | 'legend') => {
+  const toggleExclusivePanel = useCallback((panel: 'files' | 'cost' | 'legend' | 'stuck') => {
     setShowFileAttention(prev => panel === 'files' ? !prev : false)
     setShowCostOverlay(prev => panel === 'cost' ? !prev : false)
     setShowLegend(prev => panel === 'legend' ? !prev : false)
+    setShowStuck(prev => panel === 'stuck' ? !prev : false)
   }, [])
   const [zoomToFitTrigger, setZoomToFitTrigger] = useState(0)
 
@@ -240,6 +246,7 @@ export function AgentVisualizer() {
     toggleTasks: () => { setShowTasks(prev => !prev) },
     toggleMachine: () => { setShowMachine(prev => !prev) },
     toggleLegend: () => toggleExclusivePanel('legend'),
+    toggleStuck: () => toggleExclusivePanel('stuck'),
     toggleHexGrid: () => { setShowHexGrid(prev => !prev) },
     toggleStats: () => { setShowStats(prev => !prev) },
     toggleCostOverlay: () => toggleExclusivePanel('cost'),
@@ -318,6 +325,14 @@ export function AgentVisualizer() {
   const topInset = hasMeter && meter.place === 'above' ? METER_BOTTOM + secondRow : TOP_BAR_HEIGHT + secondRow
   const inset = useMemo(() => ({ top: topInset, left: leftInset, right: rightInset, bottom: bottomInset }), [topInset, leftInset, rightInset, bottomInset])
 
+  const watchItems = useMemo(() => bridge.watch?.items.filter(i => i.sessionId === bridge.selectedSessionId) ?? [], [bridge.watch, bridge.selectedSessionId])
+  const relaunch = (target: Omit<RelaunchTarget, 'sessionId'>) => bridge.relaunch({ sessionId: bridge.selectedSessionId!, ...target })
+  const showStuckItem = (item: WatchItem) => {
+    const agent = item.toolUseId ? [...agents.values()].find(a => a.launchedBy === item.toolUseId) : undefined
+    const id = agent?.id ?? item.agent
+    if (selection.expandedAgentId !== id) selection.handleAgentClick(id)
+  }
+
   const isEmpty = agents.size === 0
 
   return (
@@ -354,6 +369,7 @@ export function AgentVisualizer() {
         selectedDiscoveryId={selection.selectedDiscoveryId}
         showCostOverlay={showCostOverlay}
         resources={bridge.resources && bridge.selectedSessionId ? bridge.resources.sessions[bridge.selectedSessionId] : undefined}
+        watch={isReviewing ? NOTHING_WATCHED : watchItems}
       />
 
       {/* Message feed panel (top-left) */}
@@ -383,11 +399,12 @@ export function AgentVisualizer() {
       {bridge.selectedSessionId && (
         <RelaunchBar
           key={`relaunch-${bridge.selectedSessionId}`}
-          item={isReviewing ? undefined : relaunchable(selection.expandedAgentId, selection.selectedToolCallId, agents, toolCalls, Date.now())}
+          item={isReviewing ? undefined : relaunchable(selection.expandedAgentId, selection.selectedToolCallId, agents, toolCalls, Date.now(), watchItems)}
+          isAuto={bridge.watch?.settings.auto ?? false}
           bottom={BOTTOM_PANEL.bottom + bottomInset}
           left={leftInset}
           right={rightInset}
-          onRelaunch={target => bridge.relaunch({ sessionId: bridge.selectedSessionId!, ...target })}
+          onRelaunch={relaunch}
         />
       )}
 
@@ -466,10 +483,11 @@ export function AgentVisualizer() {
           {...stopPropagationHandlers}
         >
           {showTimeline && <TimelinePanel visible timelineEntries={timelineEntries} known={spending} currentTime={currentTime} onClose={() => setShowTimeline(false)} />}
-          {showTasks && <TaskPanel project={bridge.projectTasks} tasks={tasks} agents={agents} onClose={() => setShowTasks(false)} />}
+          {showTasks && <TaskPanel project={bridge.projectTasks} tasks={tasks} agents={agents} toolCalls={toolCalls} watch={watchItems} records={bridge.watch?.records.filter(r => r.sessionId === bridge.selectedSessionId) ?? []} onRelaunch={relaunch} onClose={() => setShowTasks(false)} />}
         </div>
       )}
 
+      {showStuck && <StuckPanel watch={bridge.watch} sessionId={bridge.selectedSessionId} onChange={bridge.setWatch} onShow={showStuckItem} onClose={() => setShowStuck(false)} />}
       <LegendPanel visible={showLegend} onClose={() => setShowLegend(false)} />
 
       {/* Top bar: session picker + info/controls */}
@@ -495,6 +513,8 @@ export function AgentVisualizer() {
         showTasks={showTasks}
         showMachine={showMachine}
         showLegend={showLegend}
+        showStuck={showStuck}
+        stuckCount={watchItems.filter(i => i.since !== undefined || i.closing).length}
         isMuted={isMuted}
         onTogglePanel={toggleExclusivePanel}
         onToggleMessages={toggleMessages}

@@ -21,7 +21,9 @@ test('a launched agent shows its step, its work and whether it moves on', () => 
   assert.deepEqual(at(30_000).lines.map(l => l.text), ['revisa la tarea 1', '▸ Bash: pnpm test', '8 acciones · 34k tokens'])
   assert.equal(at(30_000).status.text, 'En curso · 0:30')
   assert.equal(at(90_000).status.tone, 'warning')
-  assert.equal(at(400_000).status.tone, 'error')
+  assert.equal(at(400_000).status.tone, 'warning', 'whether it is stuck is not decided here')
+  const stuck = toolProgress(agentCall, child({}), [agentCall, step], 400_000, { sessionId: 's', agent: 'qa', attempt: 1, since: 0 })
+  assert.deepEqual([stuck.status.text, stuck.status.tone, stuck.lines.at(-1)?.text], ['Sin respuesta · 6:40', 'error', 'Intento 1 de 3'])
 })
 
 test('the command that runs a local model shows how the model goes', () => {

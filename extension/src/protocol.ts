@@ -87,8 +87,47 @@ export interface SessionInfo {
   lastActivityTime: number
 }
 
-/** What the user wants relaunched: a running command, or else the agent itself */
-export interface RelaunchTarget { sessionId: string; agent: string; toolUseId?: string }
+/** What to relaunch: a running command, a task of the project's file that nobody has, or else the agent itself */
+export interface RelaunchTarget { sessionId: string; agent: string; toolUseId?: string; taskId?: string }
+
+export interface WatchSettings {
+  /** Relaunch without asking what got stuck */
+  auto: boolean
+  /** Without activity for this long, it is stuck */
+  minutes: number
+}
+
+/** A running agent or command that is stuck or was relaunched before */
+export interface WatchItem {
+  sessionId: string
+  agent: string
+  /** For a command */
+  toolUseId?: string
+  /** For a command: its text */
+  command?: string
+  /** How many times it was relaunched already */
+  attempt: number
+  /** Without activity since then (ms since 1970); only if it is stuck */
+  since?: number
+  /** Already asked to end, but its session has not ended it yet */
+  closing?: boolean
+  /** Why it will not be relaunched by itself */
+  asks?: 'delicate' | 'unseen' | 'failed' | 'many'
+}
+
+/** Something that was relaunched in the last 24 hours */
+export interface RelaunchRecord {
+  sessionId: string
+  /** Name of the agent, text of the command or id of the task */
+  name: string
+  kind: 'agent' | 'command' | 'task'
+  count: number
+  at: number
+  state: 'relaunched' | 'closed' | 'recovered'
+  auto?: boolean
+}
+
+export interface WatchState { settings: WatchSettings; items: WatchItem[]; records: RelaunchRecord[] }
 
 export interface RelaunchResult extends RelaunchTarget {
   ok: boolean
@@ -114,6 +153,7 @@ export type ExtensionToWebviewMessage =
   | { type: 'resources'; resources: ResourceSample }
   | { type: 'project-tasks'; tasks: ProjectTasks | null }
   | { type: 'relaunch-result'; result: RelaunchResult }
+  | { type: 'watch'; watch: WatchState }
 
 export type Language = 'es' | 'en'
 
@@ -132,6 +172,7 @@ export type WebviewToExtensionMessage =
   | { type: 'request-connect' }
   | { type: 'request-disconnect' }
   | { type: 'relaunch'; target: RelaunchTarget }
+  | { type: 'set-watch'; settings: WatchSettings }
   | { type: 'open-file'; filePath: string; line?: number }
   | { type: 'log'; level: 'info' | 'warn' | 'error'; message: string }
 
